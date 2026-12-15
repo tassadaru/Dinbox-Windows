@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<!-- Dinbox.exe self-test: this page plays the portal's part. It calls AndroidApp the way the Dinbox portal does,
+     listens for the same callbacks, and reports to Dinbox.exe, which saves screenshots and report.json.
+     Run by tests/selftest.ps1:  Dinbox.exe --selftest http://127.0.0.1:8765/selftest.html <folder> -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dinbox self-test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; color: #fff; font: 22px 'Segoe UI', Arial, sans-serif; overflow: hidden; }
+  #ui { position: absolute; left: 4%; top: 5%; width: 42%; padding: 18px 24px; background: rgba(10, 20, 40, .72); border-radius: 10px; }
+  #ui h1 { margin: 0 0 8px; font-size: 30px; }
+  #log { font: 14px Consolas, monospace; white-space: pre-wrap; max-height: 60vh; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="ui"><h1>Dinbox self-test</h1><div id="step">starting</div><div id="log"></div></div>
+<script>
+'use strict';
+var media = location.href.replace(/[^/]*$/, '') + 'media/';
+var results = [], events = [], callbacks = {}, keys = [], nextId = 1;
+function note(s) { var l = document.getElementById('log'); l.textContent = (s + '\n' + l.textContent).slice(0, 3000); }
+function step(s) { document.getElementById('step').textContent = s; note('> ' + s); }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function host(o) { o.t = 'selftest'; chrome.webview.postMessage(o); }
+
+// The portal's side of the Android interface.
+window.onAppCallback = function (id, value) { var f = callbacks[id]; delete callbacks[id]; if (f) f(value); };
+['onVideoStart', 'onVideoBufferingBegin', 'onVideoBufferingEnd', 'onVideoComplete', 'onVideoError', 'onAudioTrackList', 'onSubtitlesTrackList', 'onLongKeyEnter']
+  .forEach(function (n) { window[n] = function () { events.push({ n: n, a: Array.prototype.slice.call(arguments), at: Date.now() }); note(n + '(' + Array.prototype.slice.call(arguments).join(', ').slice(0, 80) + ')'); }; });
+window.onAppKeyEvent = function (code) { keys.push(code); };
+window.Device = { onFoldApp: function () { events.push({ n: 'fold' }); }, onUnfoldApp: function () { events.push({ n: 'unfold' }); } };
+
+function ask(cmd) {   // CallSub with a callback id, answered by onAppCallback
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var id = nextId++;
+    callbacks[id] = resolve;
+    AndroidApp.CallSub.apply(AndroidApp, [cmd, true, String(id)].concat(args));
+    setTimeout(function () { if (callbacks[id]) { delete callbacks[id]; reject(new Error(cmd + ': no answer')); } }, 8000);
+  });
+}
+function waitFor(test, ms, what) {
+  return new Promise(function (resolve, reject) {
+    var t0 = Date.now();
+    (function poll() {
+      var v; try { v = test(); } catch (e) { }
+      if (v) return resolve(v);
+      if (Date.now() - t0 > ms) return reject(new Error('timed out waiting for ' + what));
+      setTimeout(poll, 100);
+    })();
+  });
+}
+var shotWaiters = {};
+chrome.webview.addEventListener('message', function (e) {
+  if (e.data && e.data.t === 'selftest-shot' && shotWaiters[e.data.name]) { shotWaiters[e.data.name](); delete shotWaiters[e.data.name]; }
+});
+function shot(name) {
+  return new Promise(function (resolve) { shotWaiters[name] = resolve; host({ a: 'shot', name: name }); setTimeout(resolve, 10000); });
+}
+function since(t0, n) { return events.filter(function (e) { return e.at >= t0 && e.n === n; }); }
+function state() { return window.__dinbox.state(); }
+
+// Is the middle of the video showing a picture (not black)? Reads the canvas (VLC) or a copy of the <video>.
+function pictureLevel() {
+  var layer = document.getElementById('dinbox-video-layer');
+  if (!layer) return -1;
+  var src = state().engine === 'vlc' ? layer.querySelector('canvas') : layer.querySelector('video');
+  var c = document.createElement('canvas'); c.width = 64; c.height = 36;
+  var g = c.getContext('2d');
+  try { g.drawImage(src, 0, 0, 64, 36); } catch (e) { return -2; }
+  var d = g.getImageData(0, 0, 64, 36).data, sum = 0;
+  for (var i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+  return Math.round(sum / (d.length / 4) / 3);
+}
+
+async function test(name, fn) {
+  step(name);
+  var t0 = Date.now();
+  try { var detail = await fn(); results.push({ name: name, ok: true, ms: Date.now() - t0, detail: detail || '' }); note('PASS ' + name); }
+  catch (e) { results.push({ name: name, ok: false, ms: Date.now() - t0, detail: String(e && e.message || e), state: window.__dinbox && state() }); note('FAIL ' + name + ': ' + e.message); }
+}
+
+async function play(name, url, engine, opts) {
+  opts = opts || {};
+  var t0 = Date.now();
+  AndroidApp.CallSub('VideoLoadChannel', true, url);
+  await waitFor(function () { return since(t0, 'onVideoStart').length || since(t0, 'onVideoError').length; }, opts.timeout || 45000, 'onVideoStart');
+  if (since(t0, 'onVideoError').length) throw new Error('onVideoError: ' + JSON.stringify(since(t0, 'onVideoError')[0].a) + ' tried ' + state().tried);
+  var s = state();
+  if (engine && s.engine !== engine) throw new Error('played with ' + s.engine + ', expected ' + engine + ' (tried ' + s.tried + ')');
+  if (!since(t0, 'onVideoBufferingBegin').length) throw new Error('no onVideoBufferingBegin');
+  await sleep(opts.settle || 2500);
+  if (s.engine === 'vlc') await waitFor(function () { return state().frames > 10; }, 15000, 'VLC frames on the canvas');
+  var level = pictureLevel();
+  await shot(name);
+  if (level >= 0 && level < 8) throw new Error('the picture is black (level ' + level + ')');
+  return s.engine + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames' : '');
+}
+
+async function run() {
+  await test('AndroidApp is there', async function () {
+    if (typeof AndroidApp !== 'object' || typeof AndroidApp.CallSub !== 'function') throw new Error('no AndroidApp.CallSub');
+    if (!/android/i.test(navigator.userAgent)) throw new Error('user agent without Android: ' + navigator.userAgent);
+    return navigator.userAgent;
+  });
+  await test('DeviceInfo', async function () {
+    var info = JSON.parse(await ask('DeviceInfo'));
+    ['Common', 'Device', 'Screen', 'DevInfo'].forEach(function (k) { if (!info[k]) throw new Error('no ' + k); });
+    if (!info.Device.DeviceId || !info.DevInfo.MacAddress) throw new Error('no device identity');
+    if (!(+info.Screen.Width > 0 && +info.Screen.Height > 0)) throw new Error('bad Screen ' + JSON.stringify(info.Screen));
+    window.screenInfo = info.Screen;
+    return JSON.stringify(info.Screen) + ' ' + info.Device.DeviceId;
+  });
+  await test('Settings', async function () {
+    var v = 'v' + Math.random().toString(36).slice(2);
+    AndroidApp.CallSub('SettingsSet', false, 'selftest.key', v);
+    var got = await ask('SettingsGet', 'selftest.key');
+    if (got !== v) throw new Error('read back ' + got + ' instead of ' + v);
+    if ((await ask('SettingsGet', 'selftest.missing')) !== '') throw new Error('a missing key should read as empty');
+  });
+  await test('Aspect ratio', async function () {
+    AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_ZOOM');
+    var a = await ask('GetAspectRatio');
+    AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_FIT');
+    if (a !== 'RESIZE_MODE_ZOOM') throw new Error('got ' + a);
+  });
+  await test('Remote keys', async function () {
+    keys = [];
+    ['Escape', 'F1', 'PageUp', 'MediaPlayPause'].forEach(function (k) { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
+    if (keys.join() !== '4,183,166,85') throw new Error('got ' + keys.join());
+  });
+  await test('HLS in the browser player', function () { return play('hls', media + 'hls/index.m3u8', 'hls'); });
+  await test('MPEG-TS in the browser player', function () { return play('mpegts', media + 'h264.ts', 'mpegts'); });
+  await test('MPEG-2 falls back to VLC', function () { return play('vlc-fallback', media + 'mpeg2.ts', 'vlc', { timeout: 90000 }); });
+  await test('Video in a window of the page', async function () {
+    var w = +screenInfo.Width, h = +screenInfo.Height;
+    AndroidApp.CallSub('SetVideoBounds', false, String(w / 2), String(h / 2), String(w / 2), String(h / 2));
+    await sleep(800);
+    var l = state().layer;
+    await shot('bounds');
+    AndroidApp.CallSub('SetVideoBounds', false, '-1', '-1', '-1', '-1');
+    if (Math.abs(l.x - 0.5) > 0.01 || Math.abs(l.w - 0.5) > 0.01) throw new Error('layer at ' + JSON.stringify(l));
+  });
+  await test('Stop', async function () {
+    AndroidApp.CallSub('VideoStop', true);
+    await sleep(500);
+    if (state().layer.shown || state().engine) throw new Error('still playing: ' + JSON.stringify(state()));
+  });
+  await test('VLC chosen as the player', async function () {
+    AndroidApp.setVideoPlayerModifier('vlc_default');
+    try { return await play('vlc-chosen', media + 'hls/index.m3u8', 'vlc', { timeout: 60000 }); }
+    finally { AndroidApp.setVideoPlayerModifier('exoplayer'); AndroidApp.CallSub('VideoStop', true); }
+  });
+  var ok = results.every(function (r) { return r.ok; });
+  step(ok ? 'all passed' : 'FAILED');
+  await shot('end');
+  host({ a: 'done', ok: ok, report: { ok: ok, results: results, events: events.slice(-60), userAgent: navigator.userAgent } });
+}
+window.addEventListener('load', function () { setTimeout(run, 500); });
+</script>
+</body>
+</html>

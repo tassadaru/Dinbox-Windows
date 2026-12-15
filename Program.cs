@@ -1,260 +1,238 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
-// Dinbox for Windows: one Dinbox.exe. It starts Dinbox TV (Dinbox Reborn in the Android emulator) and falls back to
-// Dinbox Live (the native Xtream Codes player with its built-in VLC) when Dinbox TV can't run.
+// Dinbox for Windows: the Dinbox portal (the same one the Android box opens) in a Windows window, through
+// Microsoft Edge WebView2. Dinbox.exe plays the role of the Android app: it answers the portal's commands and
+// plays the video, with the browser's own player or with the built-in VLC.
 //
-//   Dinbox.exe                 Dinbox TV, or Dinbox Live if Dinbox TV can't run here
-//   Dinbox.exe --tv            Dinbox TV even after an earlier fallback
-//   Dinbox.exe --live          Dinbox Live
-//   Dinbox.exe --xtream        Dinbox Live, straight to the Xtream Codes sign-in
-//   Dinbox.exe --maximize-only resize an open Dinbox TV window
-//   Dinbox.exe --test-tv       headless Dinbox TV start (emulator already set up), exit code 0 = OK
-//   Dinbox.exe --test / --test-provider / --test-xtream <url>   Dinbox Live tests (test.py)
+//   Dinbox.exe                       open Dinbox (full screen, as last time)
+//   Dinbox.exe --windowed            open in a window
+//   Dinbox.exe --player auto|web|vlc which player plays the channels (remembered)
+//   Dinbox.exe --debug               developer tools (F12 / Ctrl+Shift+I) and a detailed log
+//   Dinbox.exe --portal <url>        another portal address (for testing)
+//   Dinbox.exe --selftest <page> <folder>   automatic test (tests\selftest.ps1)
 
 static class Program {
  internal static readonly string DataDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DinboxWindows");
  static readonly string settingsFile=Path.Combine(DataDir,"settings.txt");
+ internal static readonly string LogFile=Path.Combine(DataDir,"dinbox.log");
+ internal const string DefaultPortal="https://portal.cri007.pro";
+ static readonly object fileLock=new object();
+ internal static Options Opt=new Options();
+
+ internal static void Log(string text){
+   lock(fileLock){
+     try{
+       Directory.CreateDirectory(DataDir);
+       var info=new FileInfo(LogFile);
+       if(info.Exists&&info.Length>2*1024*1024){
+         File.Copy(LogFile,Path.Combine(DataDir,"dinbox.old.log"),true);
+         File.Delete(LogFile);
+       }
+       File.AppendAllText(LogFile,DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff ")+text+Environment.NewLine,Encoding.UTF8);
+     }catch(Exception){}
+   }
+ }
 
  internal static string Setting(string key){
-   try{
-     if(File.Exists(settingsFile))
-       foreach(var line in File.ReadAllLines(settingsFile))
-         if(line.StartsWith(key+"="))return line.Substring(key.Length+1);
-   }catch(Exception){}
+   lock(fileLock){
+     try{
+       if(File.Exists(settingsFile))
+         foreach(var line in File.ReadAllLines(settingsFile,Encoding.UTF8))
+           if(line.StartsWith(key+"="))return line.Substring(key.Length+1);
+     }catch(Exception){}
+   }
    return null;
  }
 
  internal static void Save(string key,string value){
-   try{
-     Directory.CreateDirectory(DataDir);
-     var lines=File.Exists(settingsFile)?File.ReadAllLines(settingsFile).Where(l=>!l.StartsWith(key+"=")).ToList():new List<string>();
-     if(value!=null)lines.Add(key+"="+value);
-     File.WriteAllLines(settingsFile,lines);
-   }catch(Exception){}
+   lock(fileLock){
+     try{
+       Directory.CreateDirectory(DataDir);
+       var lines=File.Exists(settingsFile)?File.ReadAllLines(settingsFile,Encoding.UTF8).Where(l=>!l.StartsWith(key+"=")).ToList():new List<string>();
+       if(value!=null)lines.Add(key+"="+value);
+       File.WriteAllLines(settingsFile,lines,new UTF8Encoding(false));
+     }catch(Exception){}
+   }
+ }
+
+ // A setting that is made once and then kept (the device's identity): created by make() the first time.
+ internal static string Kept(string key,Func<string> make){
+   string value=Setting(key);
+   if(string.IsNullOrEmpty(value)){value=make();Save(key,value);}
+   return value;
  }
 
  [STAThread] static int Main(string[] args){
    ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
-   string first=args.Length>0?args[0]:"";
-   if(first=="--maximize-only"){
-     int port;
-     if(!int.TryParse(Setting("tvport"),out port))port=Tv.DefaultPort;
-     Tv.SetProcessDPIAware();
-     return Tv.Maximize(port)?0:1;
-   }
-   if(first=="--test-tv")return Tv.HeadlessTest();
+   try{Opt=Options.Parse(args);}
+   catch(ArgumentException e){MessageBox.Show(e.Message+"\n\n"+Options.Usage,"Dinbox");return 64;}
+   Native.DpiAware();
    Application.EnableVisualStyles();
-   if(first=="--live")return Live(new string[0],null);
-   if(first=="--xtream"||first.StartsWith("--test"))return Live(args,null);
-   if(first=="--tv")Save("mode",null);
-   else if(Setting("mode")=="live"){
-     // Remembered for this version only (or for good, "*", when the user declined Dinbox TV):
-     // a new version tries Dinbox TV again.
-     string version=Setting("modeversion");
-     if(version=="*"||version==BuildInfo.AppVersion)return Live(new string[0],null);
-     Save("mode",null);
-   }
-   return TvFirst();
- }
-
- static int TvFirst(){
-   string note;
-   bool acquired;
-   using(var mutex=new Mutex(true,@"Local\DinboxWindowsLauncher",out acquired)){
-     if(!acquired)return 2;
-     var splash=new Splash();
-     Application.Run(splash);
-     if(splash.Outcome==Outcome.TvStarted)return 0;
-     if(splash.Outcome==Outcome.Quit){splash.Finish();return 0;}
-     note=splash.Note;
-   }
-   return Live(new string[0],note);
- }
-
- static int Live(string[] args,string note){
-   bool test=args.Any(a=>a.StartsWith("--test"));
-   if(Embedded.VlcNeedsUnpack()){
-     var error=Busy("Preparing Dinbox Live…",Embedded.UnpackVlc);
+   Application.SetCompatibleTextRenderingDefault(false);
+   Application.ThreadException+=(s,e)=>Log("UI error: "+e.Exception);
+   AppDomain.CurrentDomain.UnhandledException+=(s,e)=>Log("Fatal error: "+e.ExceptionObject);
+   Log("Dinbox for Windows "+BuildInfo.AppVersion+" on "+Environment.OSVersion+(Environment.Is64BitOperatingSystem?" 64-bit":" 32-bit")+", args: "+string.Join(" ",args));
+   bool first=true;
+   using(var mutex=Opt.SelfTest==null?new Mutex(true,@"Local\DinboxWindows",out first):null){
+     if(!first){Native.ShowRunning();return 2;}
+     string error=Embedded.PrepareWebView2();
      if(error!=null){
-       Tv.Log("VLC unpack failed: "+error);
-       if(!test)MessageBox.Show("The built-in VLC player couldn't be unpacked to "+DataDir+".\n\n"+error.Message,"Dinbox Live",MessageBoxButtons.OK,MessageBoxIcon.Error);
+       Log("WebView2 SDK: "+error);
+       if(Opt.SelfTest==null)MessageBox.Show("Dinbox couldn't prepare its files in "+DataDir+".\n\n"+error,"Dinbox",MessageBoxButtons.OK,MessageBoxIcon.Error);
+       return 1;
      }
+     return Start.Run();
    }
-   return Player.Run(args,note);
- }
-
- static Exception Busy(string text,Action work){
-   Exception error=null;
-   using(var form=new Form{Text="Dinbox",ClientSize=new Size(380,96),StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,ControlBox=false,BackColor=Splash.Navy,ForeColor=Color.White}){
-     form.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-     form.Controls.Add(new Label{Text=text,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,Font=new Font("Segoe UI",11)});
-     form.Controls.Add(new ProgressBar{Dock=DockStyle.Bottom,Height=6,Style=ProgressBarStyle.Marquee});
-     form.Shown+=async delegate{
-       try{await Task.Run(work);}catch(Exception e){error=e;}
-       form.Close();
-     };
-     Application.Run(form);
-   }
-   return error;
  }
 }
 
-enum Outcome {None,TvStarted,Live,Quit}
+class Options {
+ internal string Portal,Player,SelfTestPage,SelfTest;
+ internal bool Windowed,Debug;
+ internal const string Usage="Dinbox.exe [--windowed] [--player auto|web|vlc] [--debug] [--portal <url>]";
+ internal static Options Parse(string[] args){
+   var o=new Options();
+   for(int i=0;i<args.Length;i++){
+     string a=args[i];
+     Func<string> next=()=>{if(i+1>=args.Length)throw new ArgumentException(a+" needs a value.");return args[++i];};
+     if(a=="--windowed")o.Windowed=true;
+     else if(a=="--debug")o.Debug=true;
+     else if(a=="--portal")o.Portal=next();
+     else if(a=="--player"){o.Player=next().ToLowerInvariant();if(o.Player!="auto"&&o.Player!="web"&&o.Player!="vlc")throw new ArgumentException("--player is auto, web or vlc.");}
+     else if(a=="--selftest"){o.SelfTestPage=next();o.SelfTest=next();o.Windowed=true;}
+     else throw new ArgumentException("Unknown option "+a+".");
+   }
+   return o;
+ }
+}
 
-// The start window: shows Dinbox TV's progress and always offers Dinbox Live.
-class Splash : Form,ITvHost {
- internal static readonly Color Navy=Color.FromArgb(19,29,45);
- readonly Label status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,Font=new Font("Segoe UI",11),Padding=new Padding(16),Text="Starting Dinbox TV…"};
- readonly ProgressBar bar=new ProgressBar{Dock=DockStyle.Bottom,Height=6,Style=ProgressBarStyle.Marquee,Maximum=1000};
- readonly Button live=new Button{Text="Use Dinbox Live instead",Dock=DockStyle.Bottom,Height=38,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(37,54,78),ForeColor=Color.White,UseVisualStyleBackColor=false};
- readonly CancellationTokenSource cancel=new CancellationTokenSource();
- readonly Tv tv;
- Task launch;
- internal Outcome Outcome;
- internal string Note;
+// Code that uses WebView2 lives outside Program, so that its DLLs load only after Embedded.PrepareWebView2().
+static class Start {
+ [MethodImpl(MethodImplOptions.NoInlining)]
+ internal static int Run(){
+   string version=null;
+   try{version=Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(null);}
+   catch(Exception e){Log("WebView2 runtime not found: "+e.Message);}
+   if(string.IsNullOrEmpty(version)){
+     if(Program.Opt.SelfTest!=null)return 3;
+     var answer=MessageBox.Show("Dinbox needs Microsoft Edge WebView2 Runtime, which comes with Windows 10 and 11 but is missing here.\n\nOpen Microsoft's download page now? Install the \"Evergreen Bootstrapper\", then start Dinbox again.","Dinbox",MessageBoxButtons.YesNo,MessageBoxIcon.Information);
+     if(answer==DialogResult.Yes)Native.Open("https://developer.microsoft.com/microsoft-edge/webview2/");
+     return 1;
+   }
+   Log("WebView2 runtime "+version);
+   var form=new MainForm();
+   Application.Run(form);
+   return form.ExitCode;
+ }
+ static void Log(string s){Program.Log(s);}
+}
 
- internal Splash(){
-   Text="Dinbox for Windows "+BuildInfo.AppVersion;
-   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-   ClientSize=new Size(520,190);
-   StartPosition=FormStartPosition.CenterScreen;
-   FormBorderStyle=FormBorderStyle.FixedDialog;
-   MaximizeBox=false;
-   BackColor=Navy;
-   ForeColor=Color.White;
-   live.FlatAppearance.BorderSize=0;
-   Controls.Add(status);
-   Controls.Add(bar);
-   Controls.Add(live);
-   tv=new Tv(this,cancel.Token);
-   live.Click+=delegate{
-     if(Outcome!=Outcome.None)return;
-     Outcome=Outcome.Live;
-     live.Enabled=false;
-     status.Text="Switching to Dinbox Live…";
-     cancel.Cancel();
-   };
-   FormClosing+=delegate{if(Outcome==Outcome.None){Outcome=Outcome.Quit;cancel.Cancel();}};
-   Shown+=async delegate{await Start();};
+static class Native {
+ [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+ [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
+ [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h,int cmd);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+ internal const string WindowTitle="Dinbox";
+
+ internal static void DpiAware(){
+   try{if(SetProcessDpiAwarenessContext(new IntPtr(-4)))return;}catch(Exception){}   // per monitor v2
+   try{SetProcessDPIAware();}catch(Exception){}
  }
 
- async Task Start(){
-   string message=null;
-   bool stop=true;
-   launch=Task.Run((Action)tv.Launch);
+ // A second Dinbox.exe brings the open window to the front instead.
+ internal static void ShowRunning(){
    try{
-     await launch;
-     if(Outcome==Outcome.None){Outcome=Outcome.TvStarted;stop=false;}
-   }catch(OperationCanceledException){
-   }catch(TvUnavailable e){
-     Tv.Log("Dinbox TV unavailable: "+e.Message);
-     if(e.Permanent){
-       Program.Save("mode","live");
-       Program.Save("modeversion",e is TvDeclined?"*":BuildInfo.AppVersion);
-     }
-     if(!(e is TvDeclined))message=e.Message;
-     Note=e is TvDeclined?"Dinbox TV isn't set up. More options → Try Dinbox TV sets it up.":"Dinbox TV couldn't start, so Dinbox Live opened.";
-   }catch(Exception e){
-     Tv.Log(e.ToString());
-     message="Dinbox TV couldn't start: "+e.Message;
-     Note="Dinbox TV couldn't start, so Dinbox Live opened.";
-   }
-   if(Outcome==Outcome.Quit||IsDisposed)return;
-   if(stop){
-     status.Text="Opening Dinbox Live…";
-     bar.Style=ProgressBarStyle.Marquee;
-     live.Enabled=false;
-     await Task.Run((Action)tv.StopEmulator);
-     if(Outcome==Outcome.None)Outcome=Outcome.Live;
-     if(message!=null&&!IsDisposed){
-       string later=Program.Setting("mode")=="live"?"\n\nTo try Dinbox TV again later: More options → Try Dinbox TV (Android).":"";
-       MessageBox.Show(this,message+"\n\nDinbox Live opens instead."+later+"\n\nDetails: "+Tv.LogFile,"Dinbox TV",MessageBoxButtons.OK,MessageBoxIcon.Information);
-     }
-   }
-   if(!IsDisposed)Close();
+     IntPtr h=FindWindow(null,WindowTitle);
+     if(h==IntPtr.Zero)return;
+     if(IsIconic(h))ShowWindow(h,9);
+     SetForegroundWindow(h);
+   }catch(Exception){}
  }
 
- // The window was closed mid-start: let the start notice, then stop the emulator it launched.
- internal void Finish(){
-   try{if(launch!=null)launch.Wait(TimeSpan.FromSeconds(20));}catch(Exception){}
-   tv.StopEmulator();
- }
-
- void Ui(Action action){
-   try{if(!IsDisposed&&IsHandleCreated)BeginInvoke(action);}
-   catch(InvalidOperationException){}
- }
- public void Status(string text){Ui(()=>status.Text=text);}
- public void Progress(long done,long total){
-   Ui(()=>{
-     if(total<=0||done<0){bar.Style=ProgressBarStyle.Marquee;return;}
-     bar.Style=ProgressBarStyle.Continuous;
-     bar.Value=(int)Math.Max(0,Math.Min(1000,done*1000/total));
-   });
- }
- public bool Ask(string title,string text,string details,string yes,string no){
-   try{
-     if(IsDisposed||!IsHandleCreated)return false;
-     return (bool)Invoke(new Func<bool>(()=>Question.Show(this,title,text,details,yes,no)));
-   }
-   catch(InvalidOperationException){return false;}
+ internal static void Open(string target){
+   try{Process.Start(new ProcessStartInfo(target){UseShellExecute=true});}
+   catch(Exception e){Program.Log("Couldn't open "+target+": "+e.Message);}
  }
 }
 
-static class Question {
- internal static bool Show(IWin32Window owner,string title,string text,string details,string yes,string no){
-   using(var d=new Form{Text=title,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false,BackColor=Splash.Navy,ForeColor=Color.White,Font=new Font("Segoe UI",10),ClientSize=new Size(660,details==null?280:600)}){
-     var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=58,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(10)};
-     var ok=new Button{Text=yes,AutoSize=true,MinimumSize=new Size(150,36),DialogResult=DialogResult.Yes,FlatStyle=FlatStyle.Flat,BackColor=Color.Coral,ForeColor=Color.FromArgb(7,14,26),UseVisualStyleBackColor=false};
-     var cancel=new Button{Text=no,AutoSize=true,MinimumSize=new Size(150,36),DialogResult=DialogResult.No,FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(37,54,78),ForeColor=Color.White,UseVisualStyleBackColor=false};
-     ok.FlatAppearance.BorderSize=0;
-     cancel.FlatAppearance.BorderSize=0;
-     buttons.Controls.Add(ok);
-     buttons.Controls.Add(cancel);
-     var label=new Label{Text=text,Dock=details==null?DockStyle.Fill:DockStyle.Top,Height=230,Padding=new Padding(16,14,16,8)};
-     if(details!=null)
-       d.Controls.Add(new TextBox{Text=details,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,BackColor=Color.FromArgb(7,14,26),ForeColor=Color.Gainsboro,BorderStyle=BorderStyle.None,Font=new Font("Consolas",9)});
-     d.Controls.Add(label);
-     d.Controls.Add(buttons);
-     d.CancelButton=cancel;
-     return d.ShowDialog(owner)==DialogResult.Yes;
-   }
- }
-}
-
-// Files built into Dinbox.exe by build.ps1: the Android device template, the Dinbox Reborn APK and VLC.
+// Files built into Dinbox.exe by build.ps1: the WebView2 SDK, the page scripts and VLC.
 static class Embedded {
  static Assembly Me{get{return Assembly.GetExecutingAssembly();}}
  internal static bool Has(string name){return Me.GetManifestResourceInfo(name)!=null;}
 
- internal static void Extract(string name,string path){
+ internal static string Text(string name){
    using(var s=Me.GetManifestResourceStream(name)){
      if(s==null)throw new FileNotFoundException("Dinbox.exe is missing its built-in "+name+".");
-     using(var f=File.Create(path))s.CopyTo(f);
+     using(var r=new StreamReader(s,Encoding.UTF8))return r.ReadToEnd();
    }
  }
 
- internal static string Sha256(string path){
+ static string Hash(string name){
+   using(var s=Me.GetManifestResourceStream(name))
    using(var sha=SHA256.Create())
-   using(var f=File.OpenRead(path))
-     return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","");
+     return BitConverter.ToString(sha.ComputeHash(s)).Replace("-","").Substring(0,12);
  }
 
- static string Beside{get{return Path.Combine(Application.StartupPath,"VLC");}}
- static string Unpacked{get{return Path.Combine(Program.DataDir,"vlc-"+BuildInfo.VlcVersion+"-"+(BuildInfo.VlcSha256.Length>=8?BuildInfo.VlcSha256.Substring(0,8):"0"));}}
+ static readonly string[][] webView2Files={
+   new[]{"wv2core","Microsoft.Web.WebView2.Core.dll"},
+   new[]{"wv2winforms","Microsoft.Web.WebView2.WinForms.dll"},
+   new[]{"wv2loader","WebView2Loader.dll"}};
+ static string webView2Dir;
 
- // A VLC folder next to Dinbox.exe wins, then the built-in VLC, then an installed VLC 3.
+ // Unpacks the WebView2 SDK DLLs next to the user's Dinbox data and lets .NET and WebView2 find them there.
+ internal static string PrepareWebView2(){
+   try{
+     webView2Dir=Path.Combine(DataDir,"webview2-"+BuildInfo.WebView2Version+"-"+Hash("wv2core"));
+     if(!File.Exists(Path.Combine(webView2Dir,".ready"))){
+       string temp=webView2Dir+".tmp";
+       if(Directory.Exists(temp))Directory.Delete(temp,true);
+       Directory.CreateDirectory(temp);
+       foreach(var f in webView2Files)
+         using(var s=Me.GetManifestResourceStream(f[0]))
+         using(var o=File.Create(Path.Combine(temp,f[1])))
+           s.CopyTo(o);
+       if(Directory.Exists(webView2Dir))Directory.Delete(webView2Dir,true);
+       Directory.Move(temp,webView2Dir);
+       File.WriteAllText(Path.Combine(webView2Dir,".ready"),BuildInfo.WebView2Version);
+       foreach(var old in Directory.GetDirectories(DataDir,"webview2-*"))
+         if(!string.Equals(old,webView2Dir,StringComparison.OrdinalIgnoreCase)&&!old.EndsWith(".tmp"))
+           try{Directory.Delete(old,true);}catch(Exception){}
+     }
+     AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{
+       string name=new AssemblyName(e.Name).Name;
+       string path=Path.Combine(webView2Dir,name+".dll");
+       return name.StartsWith("Microsoft.Web.WebView2.")&&File.Exists(path)?Assembly.LoadFrom(path):null;
+     };
+     SetLoader();
+     return null;
+   }catch(Exception e){return e.Message;}
+ }
+ [MethodImpl(MethodImplOptions.NoInlining)]
+ static void SetLoader(){Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(webView2Dir);}
+
+ static string DataDir{get{return Program.DataDir;}}
+
+ // ---- VLC
+ static string Beside{get{return Path.Combine(Application.StartupPath,"VLC");}}
+ static string Unpacked{get{return Path.Combine(DataDir,"vlc-"+BuildInfo.VlcVersion+"-"+(BuildInfo.VlcSha256.Length>=8?BuildInfo.VlcSha256.Substring(0,8):"0"));}}
+
+ // A VLC folder next to Dinbox.exe wins, then the built-in VLC, then an installed VLC 3 (64-bit).
  internal static string VlcFolder(){
    if(File.Exists(Path.Combine(Beside,"libvlc.dll")))return Beside;
    if(Has("vlc")&&File.Exists(Path.Combine(Unpacked,".ready")))return Unpacked;
@@ -267,15 +245,22 @@ static class Embedded {
 
  internal static void UnpackVlc(){
    string target=Unpacked,temp=target+".tmp";
-   Directory.CreateDirectory(Program.DataDir);
+   Directory.CreateDirectory(DataDir);
    if(Directory.Exists(temp))Directory.Delete(temp,true);
    using(var s=Me.GetManifestResourceStream("vlc"))
    using(var zip=new ZipArchive(s,ZipArchiveMode.Read))
      zip.ExtractToDirectory(temp);
    if(Directory.Exists(target))Directory.Delete(target,true);
    Directory.Move(temp,target);
+   // VLC starts faster with a plugin cache, which has to be made where the plugins are.
+   string cacheGen=Path.Combine(target,"vlc-cache-gen.exe");
+   if(File.Exists(cacheGen))
+     try{
+       using(var p=Process.Start(new ProcessStartInfo(cacheGen,"\""+Path.Combine(target,"plugins")+"\""){CreateNoWindow=true,UseShellExecute=false}))
+         if(!p.WaitForExit(120000))p.Kill();
+     }catch(Exception e){Program.Log("vlc-cache-gen: "+e.Message);}
    File.WriteAllText(Path.Combine(target,".ready"),BuildInfo.VlcSha256);
-   foreach(var old in Directory.GetDirectories(Program.DataDir,"vlc-*"))
+   foreach(var old in Directory.GetDirectories(DataDir,"vlc-*"))
      if(!string.Equals(old,target,StringComparison.OrdinalIgnoreCase))
        try{Directory.Delete(old,true);}catch(Exception){}
  }

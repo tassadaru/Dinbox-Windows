@@ -1,0 +1,132 @@
+"""Tests web/shim.js in Google Chrome, without Windows: Playwright loads tests/selftest.html with the same scripts
+Dinbox.exe injects, and plays Dinbox.exe's part (DeviceInfo, settings, VLC frames from a test pattern).
+
+  python tests/page_test.py <hls.min.js> <mpegts.js> [out-folder]
+
+Needs Python Playwright, Google Chrome and ffmpeg. On Windows, tests/selftest.ps1 runs the real Dinbox.exe."""
+import functools, http.server, json, os, re, subprocess, sys, threading
+
+here = os.path.dirname(os.path.abspath(__file__))
+root = os.path.dirname(here)
+hls_js, mpegts_js = sys.argv[1], sys.argv[2]
+out = os.path.abspath(sys.argv[3] if len(sys.argv) > 3 else os.path.join(root, 'build', 'page-test'))
+os.makedirs(out, exist_ok=True)
+
+
+def make_media(folder):
+    os.makedirs(os.path.join(folder, 'hls'), exist_ok=True)
+    src = ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '12']
+    jobs = [
+        (os.path.join(folder, 'hls', 'index.m3u8'), ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod']),
+        (os.path.join(folder, 'h264.ts'), ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-f', 'mpegts']),
+        (os.path.join(folder, 'mpeg2.ts'), ['-c:v', 'mpeg2video', '-q:v', '4', '-c:a', 'mp2', '-f', 'mpegts']),
+    ]
+    for target, codec in jobs:
+        if not os.path.exists(target):
+            subprocess.run(['ffmpeg', '-v', 'error', '-y'] + src + codec + [target], check=True)
+
+
+def page_scripts():
+    """The same text MainForm.PageScripts() injects."""
+    parts = []
+    for path, g in ((hls_js, 'Hls'), (mpegts_js, 'mpegts')):
+        code = re.sub(r'//# sourceMappingURL=\S*', '', open(path, encoding='utf-8').read())
+        parts.append("(function(){if(window.top!==window||window.__dinbox)return;var had=Object.prototype.hasOwnProperty.call(window,'%s'),old=window.%s;var exports,module,define;\n" % (g, g))
+        parts.append(code)
+        parts.append("\n;var L=window.__dinboxLibs=window.__dinboxLibs||{};L.%s=window.%s;if(had)window.%s=old;else try{delete window.%s;}catch(e){window.%s=undefined;}}).call(window);\n" % (g, g, g, g, g))
+    parts.append(open(os.path.join(root, 'web', 'shim.js'), encoding='utf-8').read())
+    return ''.join(parts)
+
+
+# Dinbox.exe's part, in the page: answers the bridge and sends VLC "frames" (a moving test pattern).
+FAKE_HOST = r"""
+(function(){
+  var listeners = {message: [], sharedbufferreceived: []}, settings = {}, vlcTimer = 0;
+  function deliver(type, ev) { setTimeout(function(){ listeners[type].forEach(function(f){ f(ev); }); }, 0); }
+  function toPage(o) { deliver('message', {data: JSON.parse(JSON.stringify(o))}); }
+  function vlcLoad(m) {
+    clearInterval(vlcTimer);
+    var w = 640, h = 360, bytes = w*h*4, buf = new ArrayBuffer(bytes*3), px = new Uint8Array(buf), n = 0;
+    deliver('sharedbufferreceived', {additionalData: {kind: 'vlc-frames', w: w, h: h, slots: 3, id: 7}, getBuffer: function(){ return buf; }});
+    setTimeout(function(){ toPage({t: 'vlc', e: 'start', gen: m.gen, len: 0}); }, 600);
+    vlcTimer = setInterval(function(){
+      var s = n % 3, o = s*bytes;
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) { var i = o + (y*w + x)*4; px[i] = (x + n*4) & 255; px[i+1] = y*255/h; px[i+2] = 160; px[i+3] = 255; }
+      toPage({t: 'vf', id: 7, s: s}); n++;
+    }, 40);
+  }
+  window.__hostLog = []; window.__selftestQueue = [];
+  window.__shotDone = function(name){ toPage({t: 'selftest-shot', name: name}); };
+  window.chrome = window.chrome || {};
+  window.chrome.webview = {
+    addEventListener: function(t, f){ (listeners[t] = listeners[t] || []).push(f); },
+    removeEventListener: function(){},
+    releaseBuffer: function(){},
+    postMessage: function(m){
+      m = JSON.parse(JSON.stringify(m));
+      window.__hostLog.push(m);
+      if (m.t === 'call' && m.n === 'deviceinfo') toPage({t: 'cb', id: m.a[0], v: JSON.stringify({Common: {brand: 'Dinbox'}, Device: {DeviceId: 'abc', Serial: 'S'}, Screen: {Width: m.a[1], Height: m.a[2]}, DevInfo: {MacAddress: '02:00:00:00:00:01'}})});
+      else if (m.t === 'call' && m.n === 'settingsset') settings[m.a[0]] = m.a[1];
+      else if (m.t === 'call' && m.n === 'settingsget') toPage({t: 'cb', id: m.a[0], v: settings[m.a[1]] || ''});
+      else if (m.t === 'vlc' && m.a === 'load') vlcLoad(m);
+      else if (m.t === 'vlc' && m.a === 'stop') clearInterval(vlcTimer);
+      else if (m.t === 'player') toPage({t: 'prefs', player: m.v});
+      else if (m.t === 'hello') toPage({t: 'prefs', player: 'auto', volume: 100, fullscreen: false, debug: true});
+      else if (m.t === 'selftest') window.__selftestQueue.push(m);
+    }
+  };
+})();
+"""
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+    media = os.path.join(out, 'site', 'media')
+    make_media(media)
+    site = os.path.join(out, 'site')
+    with open(os.path.join(here, 'selftest.html'), 'rb') as f, open(os.path.join(site, 'selftest.html'), 'wb') as g:
+        g.write(f.read())
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=site)
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = 'http://127.0.0.1:%d/selftest.html' % server.server_address[1]
+    result = {}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
+        page = browser.new_page(viewport={'width': 1280, 'height': 720},
+                                user_agent='Mozilla/5.0 (Linux; Android 11; DinboxWindows Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Safari/537.36')
+        page.on('console', lambda m: print('console:', m.text) if m.type in ('error', 'warning') else None)
+
+        page.add_init_script(FAKE_HOST)
+        page.add_init_script(page_scripts())
+        page.goto(url)
+        last = ''
+        for _ in range(3000):   # up to ~10 minutes
+            page.wait_for_timeout(200)
+            m = page.evaluate('window.__selftestQueue && window.__selftestQueue.shift() || null')
+            stepText = page.evaluate('(document.getElementById("step")||{}).textContent')
+            if stepText != last:
+                print('step:', stepText, flush=True)
+                last = stepText
+            if not m:
+                continue
+            if m.get('a') == 'shot':
+                page.screenshot(path=os.path.join(out, m['name'] + '.png'))
+                page.evaluate('window.__shotDone(%s)' % json.dumps(m['name']))
+            elif m.get('a') == 'done':
+                result.update(m)
+                break
+        logs = page.evaluate('window.__hostLog.filter(function(m){return m.t==="log"}).map(function(m){return m.m})')
+        browser.close()
+    server.shutdown()
+    report = result.get('report', {})
+    with open(os.path.join(out, 'report.json'), 'w') as f:
+        json.dump({'report': report, 'log': logs}, f, indent=1)
+    for r in report.get('results', []):
+        print(('PASS ' if r['ok'] else 'FAIL ') + r['name'] + ': ' + str(r.get('detail', '')))
+    print('page log:\n  ' + '\n  '.join(logs[-40:]))
+    sys.exit(0 if result.get('ok') else 1)
+
+
+main()

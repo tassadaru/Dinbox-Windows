@@ -1,0 +1,652 @@
+// Dinbox for Windows: the Android box's side of the Dinbox portal, inside Edge WebView2.
+//
+// The Dinbox portal (Microimpuls Smarty) runs as a web page. On the Android box the app gives that page an
+// object named AndroidApp (CallSub plus a few direct methods) and plays the video on a layer under the
+// transparent page. This script gives the page the same AndroidApp and draws the video under the page itself:
+//   - with the browser's own player (hls.js for HLS, mpegts.js for MPEG-TS, <video> for the rest), or
+//   - with VLC in Dinbox.exe, whose frames arrive through shared memory and are drawn on a <canvas>,
+//     for streams the browser can't play (MPEG-2, AC-3, UDP...) or when the user chooses VLC.
+// Replies and events go back to the page the way the Android app sends them: onAppCallback(id,'value'),
+// onVideoStart(n), onVideoBufferingBegin(), onAppKeyEvent(code), and so on.
+(function () {
+  'use strict';
+  if (window.__dinbox) return;
+  var wv = window.chrome && window.chrome.webview;
+  if (!wv || window.top !== window) return;
+
+  var D = window.__dinbox = { version: 1 };
+  var libs = window.__dinboxLibs || {};   // hls.js and mpegts.js, injected just before this script
+  var Hls = libs.Hls || null, mpegts = libs.mpegts || null;
+  try { delete window.__dinboxLibs; } catch (e) { }
+  var prefs = { player: 'auto', volume: 100, fullscreen: false, debug: false };
+  var ASPECTS = ['RESIZE_MODE_FIT', 'RESIZE_MODE_ZOOM', 'RESIZE_MODE_FILL', 'RESIZE_MODE_16_9', 'RESIZE_MODE_FIXED_4_3'];
+
+  function post(o) { try { wv.postMessage(o); } catch (e) { } }
+  function log(m) { post({ t: 'log', m: String(m) }); }
+  D.log = log;
+
+  // Calls a function of the page the way the Android app does with loadUrl("javascript:name(args)").
+  function fire(name, args) {
+    var target = window, parts = name.split('.'), f;
+    for (var i = 0; i < parts.length - 1 && target; i++) target = target[parts[i]];
+    f = target && target[parts[parts.length - 1]];
+    if (typeof f !== 'function') return false;
+    try { f.apply(target, args || []); } catch (e) { log(name + ' threw: ' + (e && e.stack || e)); }
+    return true;
+  }
+  D.fire = fire;
+
+  function later(fn) { setTimeout(fn, 0); }
+
+  // The Android app writes the callback id straight into the script: onAppCallback(<id>,'<value>').
+  function callbackId(id) {
+    if (id == null) return id;
+    if (/^-?\d+(\.\d+)?$/.test(String(id))) return Number(id);
+    try { return (0, eval)(String(id)); } catch (e) { return id; }
+  }
+  function reply(id, value) {
+    later(function () { fire('onAppCallback', [callbackId(id), value == null ? '' : String(value)]); });
+  }
+
+  // ------------------------------------------------------------------ screen and video layer
+
+  // The size the portal is told (Screen in DeviceInfo): the page in physical pixels, as on Android.
+  var screenW = 0, screenH = 0;
+  function measureScreen() {
+    var dpr = window.devicePixelRatio || 1;
+    var w = window.innerWidth || (screen && screen.width) || 1280, h = window.innerHeight || (screen && screen.height) || 720;
+    screenW = Math.round(w * dpr); screenH = Math.round(h * dpr);
+  }
+
+  var box, inner, video, canvas, ctx, layerStyle = { x: 0, y: 0, w: 1, h: 1, top: false };
+  function css(el, props) { for (var k in props) el.style.setProperty(k, props[k], 'important'); }
+
+  function ensureLayer() {
+    if (box && box.isConnected) return true;
+    var root = document.documentElement;
+    if (!root) return false;
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'dinbox-video-layer';
+      inner = document.createElement('div');
+      video = document.createElement('video');
+      canvas = document.createElement('canvas');
+      css(box, { position: 'fixed', margin: '0', padding: '0', border: '0', overflow: 'hidden', background: '#000', 'pointer-events': 'none', display: 'none', 'box-sizing': 'border-box', transform: 'none', opacity: '1' });
+      css(inner, { position: 'absolute', margin: '0', padding: '0', border: '0', overflow: 'hidden' });
+      [video, canvas].forEach(function (el) {
+        css(el, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', margin: '0', padding: '0', border: '0', background: 'transparent', 'object-fit': 'contain', display: 'none', 'max-width': 'none', 'max-height': 'none', transform: 'none', opacity: '1', visibility: 'visible' });
+      });
+      video.setAttribute('playsinline', '');
+      video.autoplay = true;
+      video.controls = false;
+      inner.appendChild(video);
+      inner.appendChild(canvas);
+      box.appendChild(inner);
+      ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+      hookVideo();
+    }
+    root.appendChild(box);
+    applyLayer();
+    return true;
+  }
+
+  function applyLayer() {
+    if (!box) return;
+    css(box, {
+      left: (layerStyle.x * 100) + '%', top: (layerStyle.y * 100) + '%',
+      width: (layerStyle.w * 100) + '%', height: (layerStyle.h * 100) + '%',
+      'z-index': layerStyle.top ? '2147483647' : '-2147483647'
+    });
+    applyAspect();
+  }
+
+  function showLayer(on) {
+    if (!ensureLayer()) return;
+    css(box, { display: on ? 'block' : 'none' });
+    if (on) applyAspect();
+  }
+
+  function setBounds(a) {
+    var x = parseFloat(a[0]), y = parseFloat(a[1]), w = parseFloat(a[2]), h = parseFloat(a[3]);
+    if (!(isFinite(x) && isFinite(y) && isFinite(w) && isFinite(h))) return;
+    if (!screenW) measureScreen();
+    if (x < 0 && y < 0) { layerStyle.x = 0; layerStyle.y = 0; layerStyle.w = 1; layerStyle.h = 1; }   // as Android: full screen
+    else if (x < 0 || y < 0 || w < 0 || h < 0) return;
+    else {
+      layerStyle.x = Math.round(x) / screenW; layerStyle.y = Math.round(y) / screenH;
+      layerStyle.w = Math.round(w) / screenW; layerStyle.h = Math.round(h) / screenH;
+    }
+    applyLayer();
+  }
+  function fullBounds() { layerStyle.x = 0; layerStyle.y = 0; layerStyle.w = 1; layerStyle.h = 1; applyLayer(); }
+
+  // Aspect modes are fix12's (Dinbox Reborn): FIT is the default.
+  var aspect = 'RESIZE_MODE_FIT';
+  function setAspect(m) {
+    m = String(m || '');
+    if (m === 'RESIZE_MODE_FIXED_WIDTH' || m === 'RESIZE_MODE_FIXED_HEIGHT') m = 'RESIZE_MODE_FIT';
+    if (m === 'RESIZE_MODE_4_3') m = 'RESIZE_MODE_FIXED_4_3';
+    if (ASPECTS.indexOf(m) < 0) return;
+    aspect = m;
+    applyAspect();
+  }
+  function applyAspect() {
+    if (!box) return;
+    var bw = box.clientWidth, bh = box.clientHeight, r = aspect === 'RESIZE_MODE_16_9' ? 16 / 9 : aspect === 'RESIZE_MODE_FIXED_4_3' ? 4 / 3 : 0;
+    var fit = aspect === 'RESIZE_MODE_ZOOM' ? 'cover' : aspect === 'RESIZE_MODE_FILL' || r ? 'fill' : 'contain';
+    if (r && bw && bh) {
+      var w = bw, h = bw / r;
+      if (h > bh) { h = bh; w = bh * r; }
+      css(inner, { left: Math.round((bw - w) / 2) + 'px', top: Math.round((bh - h) / 2) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px' });
+    } else {
+      css(inner, { left: '0', top: '0', width: '100%', height: '100%' });
+    }
+    css(video, { 'object-fit': fit });
+    css(canvas, { 'object-fit': fit });
+  }
+  window.addEventListener('resize', function () { applyAspect(); });
+
+  // ------------------------------------------------------------------ player
+
+  var gen = 0, cur = null, errorRun = 0, lastStop = false;
+  var remembered = {};   // streams that needed VLC this session
+
+  function keyOf(url) { return String(url).split('?')[0]; }
+
+  function enginesFor(url) {
+    var u = String(url).toLowerCase(), path = u.split('#')[0].split('?')[0];
+    var hlsOk = !!(Hls && Hls.isSupported()), tsOk = !!(mpegts && mpegts.isSupported && mpegts.isSupported());
+    if (/\.m3u8?$/.test(path) || u.indexOf('m3u8') >= 0) return hlsOk ? ['hls'] : ['native'];
+    if (/\.(ts|mts|m2ts|mpegts|mpg|mpeg)$/.test(path) || /\/(mpegts|udp|rtp)\b/.test(path)) return tsOk ? ['mpegts'] : [];
+    if (/\.flv$/.test(path)) return tsOk ? ['flv'] : [];
+    if (/\.(mp4|m4v|webm|mov|mp3|aac|m4a|ogg|oga|opus|wav)$/.test(path)) return ['native'];
+    var list = [];
+    if (hlsOk) list.push('hls');
+    if (tsOk) list.push('mpegts');
+    list.push('native');
+    return list;
+  }
+
+  function load(url) {
+    stopAll(false);
+    url = url == null ? '' : String(url);
+    if (!url) return;
+    var my = { gen: ++gen, url: url, engine: null, list: [], started: false, buffering: true, recovered: false, timer: 0, dur: 0, pos: 0, posAt: 0, paused: false, tried: [] };
+    cur = my;
+    ensureLayer();
+    showLayer(true);
+    fire('onVideoBufferingBegin');
+    var scheme = (url.match(/^([a-z][a-z0-9+.-]*):/i) || [])[1];
+    scheme = scheme ? scheme.toLowerCase() : '';
+    var webOk = (scheme === 'http' || scheme === 'https') && prefs.player !== 'vlc' && !(prefs.player === 'auto' && remembered[keyOf(url)]);
+    if (webOk) {
+      my.list = enginesFor(url);
+      if (my.list.length) { nextWeb(); return; }
+    }
+    if (prefs.player === 'web') { failed('This stream needs VLC (player set to web only)'); return; }
+    startVlc(remembered[keyOf(url)] ? 'remembered' : prefs.player === 'vlc' ? 'VLC chosen' : 'not a web stream');
+  }
+
+  function armWatchdog(ms, what) {
+    clearTimeout(cur.timer);
+    var my = cur;
+    my.timer = setTimeout(function () { if (cur === my && !my.started) webFail(what + ': no picture after ' + (ms / 1000) + ' s'); }, ms);
+  }
+
+  function nextWeb() {
+    var my = cur;
+    var engine = my.list.shift();
+    if (!engine) { webExhausted(); return; }
+    my.engine = engine; my.recovered = false; my.tried.push(engine);
+    log('play ' + engine + ': ' + my.url);
+    try {
+      if (engine === 'hls') startHls(my);
+      else if (engine === 'mpegts' || engine === 'flv') startMpegts(my, engine);
+      else startNative(my);
+    } catch (e) { webFail(engine + ' failed to start: ' + e); return; }
+    armWatchdog(engine === 'native' ? 12000 : 15000, engine);
+  }
+
+  function webFail(reason) {
+    var my = cur;
+    if (!my || my.engine === 'vlc') return;
+    log('web player: ' + reason);
+    destroyWeb(my);
+    if (my.started) {   // was playing: try the same engine once more, then VLC
+      my.started = false;
+      if (!my.restarted) { my.restarted = true; my.list.unshift(my.engine); }
+    }
+    if (my.list.length) { nextWeb(); return; }
+    webExhausted(reason);
+  }
+
+  function webExhausted(reason) {
+    if (prefs.player === 'web') { failed(reason || 'The web player could not play this stream'); return; }
+    remembered[keyOf(cur.url)] = true;
+    startVlc(reason || 'web player could not play it');
+  }
+
+  // --- browser engines
+  function startHls(my) {
+    var hls = new Hls({
+      enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 30, liveDurationInfinity: true,
+      manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 4, startFragPrefetch: true
+    });
+    my.hls = hls;
+    hls.on(Hls.Events.ERROR, function (ev, d) {
+      if (cur !== my || !d || !d.fatal) return;
+      var codec = /Codec|Incompatible/i.test(String(d.details));
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !codec && !my.recovered) { my.recovered = true; try { hls.recoverMediaError(); } catch (e) { } return; }
+      webFail('hls ' + d.type + ' ' + d.details + (d.response && d.response.code ? ' HTTP ' + d.response.code : '') + (d.error ? ' ' + d.error.message : ''));
+    });
+    hls.on(Hls.Events.MANIFEST_PARSED, function () { if (cur === my) tryPlay(my); });
+    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
+    hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
+    showEl('video');
+    hls.loadSource(my.url);
+    hls.attachMedia(video);
+  }
+
+  function startMpegts(my, type) {
+    var p = mpegts.createPlayer({ type: type === 'flv' ? 'flv' : 'mpegts', isLive: true, url: my.url },
+      { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1.5, autoCleanupSourceBuffer: true });
+    my.ts = p;
+    p.on(mpegts.Events.ERROR, function (type, detail, info) {
+      if (cur !== my) return;
+      webFail('mpegts ' + type + ' ' + detail + (info && info.msg ? ' ' + info.msg : '') + (info && info.code ? ' ' + info.code : ''));
+    });
+    showEl('video');
+    p.attachMediaElement(video);
+    p.load();
+    tryPlay(my);
+  }
+
+  function startNative(my) {
+    showEl('video');
+    video.src = my.url;
+    tryPlay(my);
+  }
+
+  function tryPlay(my) {
+    var r;
+    try { r = video.play(); } catch (e) { }
+    if (r && r.catch) r.catch(function (e) { if (cur === my && e && e.name !== 'AbortError') log('play(): ' + e); });
+  }
+
+  function destroyWeb(my) {
+    if (my.hls) { try { my.hls.destroy(); } catch (e) { } my.hls = null; }
+    if (my.ts) { try { my.ts.pause(); my.ts.unload(); my.ts.detachMediaElement(); my.ts.destroy(); } catch (e) { } my.ts = null; }
+    if (video) {
+      try { video.pause(); } catch (e) { }
+      video.removeAttribute('src');
+      try { video.load(); } catch (e) { }
+    }
+    clearTimeout(my.timer);
+  }
+
+  function hookVideo() {
+    video.addEventListener('playing', function () { if (cur && cur.engine !== 'vlc' && cur.engine) started(cur, isFinite(video.duration) ? video.duration : 0); });
+    video.addEventListener('waiting', function () { if (cur && cur.engine !== 'vlc' && cur.started) buffering(cur, true); });
+    video.addEventListener('ended', function () { if (cur && cur.engine !== 'vlc' && cur.started) completed(cur); });
+    video.addEventListener('error', function () {
+      if (!cur || cur.engine === 'vlc' || !cur.engine || !video.error) return;
+      if (cur.engine === 'native' || !cur.started) webFail('video error ' + video.error.code + ' ' + (video.error.message || ''));
+    });
+  }
+
+  function showEl(which) {
+    if (!ensureLayer()) return;
+    css(video, { display: which === 'video' ? 'block' : 'none' });
+    css(canvas, { display: which === 'canvas' ? 'block' : 'none' });
+  }
+
+  // --- common player events, sent to the portal as the Android app sends them
+  function started(my, durationSeconds) {
+    if (cur !== my) return;
+    clearTimeout(my.timer);
+    if (!my.started) {
+      my.started = true; my.buffering = false; errorRun = 0;
+      my.dur = Math.max(0, Math.round(durationSeconds || 0));
+      log('playing (' + my.engine + ')' + (my.dur ? ', ' + my.dur + ' s' : ''));
+      fire('onVideoBufferingEnd');
+      fire('onVideoStart', [my.dur]);
+      reportTracksSoon();
+      post({ t: 'playing', engine: my.engine, url: my.url });
+    } else if (my.buffering) {
+      my.buffering = false;
+      fire('onVideoBufferingEnd');
+    }
+  }
+  function buffering(my, on) {
+    if (cur !== my || my.buffering === on) return;
+    my.buffering = on;
+    fire(on ? 'onVideoBufferingBegin' : 'onVideoBufferingEnd');
+  }
+  function completed(my) {
+    if (cur !== my) return;
+    log('ended');
+    fire('onVideoComplete');
+  }
+  // As the Android app: the first errors in a row are reported without a message (the portal retries),
+  // the third one with it.
+  function failed(reason) {
+    var my = cur;
+    log('error: ' + reason);
+    stopAll(false);
+    errorRun++;
+    if (errorRun < 3) fire('onVideoError');
+    else { errorRun = 0; fire('onVideoError', [String(reason || 'Playback error')]); }
+    post({ t: 'failed', url: my && my.url, reason: String(reason) });
+  }
+
+  function stopAll(report) {
+    var my = cur;
+    cur = null;
+    if (my) {
+      clearTimeout(my.timer);
+      if (my.engine === 'vlc') post({ t: 'vlc', a: 'stop' });
+      else destroyWeb(my);
+    }
+    if (box) { showEl('none'); showLayer(false); }
+    if (report && my) log('stopped');
+  }
+
+  function play() {
+    if (!cur) return;
+    cur.paused = false;
+    if (cur.engine === 'vlc') post({ t: 'vlc', a: 'play' });
+    else tryPlay(cur);
+  }
+  function pause() {
+    if (!cur) return;
+    cur.paused = true;
+    if (cur.engine === 'vlc') post({ t: 'vlc', a: 'pause' });
+    else try { video.pause(); } catch (e) { }
+  }
+  function seek(ms) {
+    if (!cur || !isFinite(ms)) return;
+    ms = Math.max(0, ms);
+    if (cur.engine === 'vlc') { post({ t: 'vlc', a: 'seek', ms: Math.round(ms) }); cur.pos = ms; cur.posAt = Date.now(); }
+    else try { video.currentTime = ms / 1000; } catch (e) { }
+  }
+  function positionMs() {
+    if (!cur) return 0;
+    if (cur.engine === 'vlc') return cur.pos + (cur.started && !cur.paused && cur.posAt ? Date.now() - cur.posAt : 0);
+    return video && isFinite(video.currentTime) ? video.currentTime * 1000 : 0;
+  }
+  function setVolume(v) {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    prefs.volume = v;
+    if (video) video.volume = v / 100;
+    post({ t: 'volume', v: v });
+  }
+
+  // --- tracks
+  var tracksTimer = 0;
+  function reportTracksSoon() { clearTimeout(tracksTimer); tracksTimer = setTimeout(reportTracks, 400); }
+  function reportTracks() {
+    var my = cur;
+    if (!my || !my.started) return;
+    if (my.engine === 'vlc') { post({ t: 'vlc', a: 'tracks' }); return; }
+    var audio = [], subs = [], aSel = -1, sSel = -1;
+    if (my.hls) {
+      (my.hls.audioTracks || []).forEach(function (t, i) { audio.push({ language: t.lang || t.name || ('Audio ' + (i + 1)), trackId: i }); });
+      (my.hls.subtitleTracks || []).forEach(function (t, i) { subs.push({ title: t.name || t.lang || ('Subtitles ' + (i + 1)), trackId: i }); });
+      aSel = my.hls.audioTrack; sSel = my.hls.subtitleTrack;
+    }
+    sendTracks(audio, aSel, subs, sSel);
+  }
+  function sendTracks(audio, aSel, subs, sSel) {
+    fire('onAudioTrackList', [JSON.stringify({ tracks: audio, selectedTrackId: aSel })]);
+    fire('onSubtitlesTrackList', [JSON.stringify({ tracks: subs, selectedTrackId: sSel })]);
+  }
+  function selectAudio(i) {
+    if (!cur || !isFinite(i)) return;
+    if (cur.engine === 'vlc') post({ t: 'vlc', a: 'audio', id: i });
+    else if (cur.hls) cur.hls.audioTrack = i;
+  }
+  function selectSubs(i) {
+    if (!cur || !isFinite(i)) return;
+    if (cur.engine === 'vlc') post({ t: 'vlc', a: 'subs', id: i });
+    else if (cur.hls) cur.hls.subtitleTrack = i;
+  }
+
+  // ------------------------------------------------------------------ VLC (frames from Dinbox.exe)
+
+  var fb = null, pendingSlot = -1, drawScheduled = false;
+
+  function startVlc(why) {
+    var my = cur;
+    my.engine = 'vlc'; my.started = false; my.tried.push('vlc');
+    log('play vlc (' + why + '): ' + my.url);
+    showEl('canvas');
+    if (ctx) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    post({ t: 'vlc', a: 'load', url: my.url, gen: my.gen, volume: prefs.volume });
+  }
+
+  wv.addEventListener('sharedbufferreceived', function (e) {
+    var d = e.additionalData || {};
+    if (d.kind !== 'vlc-frames') return;
+    if (fb && fb.buf) try { wv.releaseBuffer(fb.buf); } catch (x) { }
+    fb = { buf: e.getBuffer(), w: d.w, h: d.h, slots: d.slots, id: d.id, bytes: d.w * d.h * 4 };
+    if (ensureLayer()) { canvas.width = d.w; canvas.height = d.h; }
+  });
+
+  function drawFrame() {
+    drawScheduled = false;
+    if (!fb || pendingSlot < 0 || !cur || cur.engine !== 'vlc') return;
+    var s = pendingSlot;
+    pendingSlot = -1;
+    try {
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(fb.buf, s * fb.bytes, fb.bytes), fb.w, fb.h), 0, 0);
+      if (!D.frames) D.frames = 0;
+      D.frames++;
+    } catch (e) { log('frame draw failed: ' + e); }
+  }
+
+  function onVlcEvent(m) {
+    var my = cur;
+    if (!my || my.engine !== 'vlc' || (m.gen && m.gen !== my.gen)) return;
+    switch (m.e) {
+      case 'start': my.pos = 0; my.posAt = Date.now(); started(my, (m.len || 0) / 1000); break;
+      case 'pos': my.pos = m.ms || 0; my.posAt = Date.now(); if (m.len && !my.dur) my.dur = Math.round(m.len / 1000); break;
+      case 'buffering': if (my.started) buffering(my, !!m.on); break;
+      case 'paused': my.paused = !!m.on; break;
+      case 'end': completed(my); break;
+      case 'error': failed(m.msg || 'VLC could not play this stream'); break;
+      case 'tracks':
+        sendTracks((m.audio || []).map(function (t) { return { language: t.name, trackId: t.id }; }), m.audioSel,
+          (m.subs || []).map(function (t) { return { title: t.name, trackId: t.id }; }), m.subsSel);
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------ messages from Dinbox.exe
+
+  wv.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || typeof m !== 'object') return;
+    switch (m.t) {
+      case 'cb': reply(m.id, m.v); break;
+      case 'vf':
+        if (fb && m.id === fb.id && cur && cur.engine === 'vlc') {
+          pendingSlot = m.s;
+          if (!drawScheduled) { drawScheduled = true; requestAnimationFrame(drawFrame); }
+        }
+        break;
+      case 'vlc': onVlcEvent(m); break;
+      case 'prefs':
+        for (var k in m) if (k !== 't') prefs[k] = m[k];
+        if (video) video.volume = prefs.volume / 100;
+        cursorIdle();
+        break;
+      case 'stop': stopAll(true); break;
+      case 'key': appKey(m.code); break;
+    }
+  });
+
+  // ------------------------------------------------------------------ AndroidApp
+
+  function callSub(name, args) {
+    var n = '_' + String(name).toLowerCase();
+    if (n === '_videostop') { if (lastStop) { lastStop = false; return null; } lastStop = true; }   // as Android
+    else lastStop = false;
+    if (n !== '_setvideobounds' || prefs.debug) log('CallSub ' + n + '(' + args.map(function (a) { return JSON.stringify(a); }).join(', ') + ')');
+    switch (n) {
+      case '_deviceinfo':
+        measureScreen();
+        fullBounds();
+        post({ t: 'call', n: 'deviceinfo', a: [args[0], String(screenW), String(screenH)] });
+        break;
+      case '_getaspectratio': reply(args[0], aspect); break;
+      case '_setaspectratio': setAspect(args[0]); break;
+      case '_getvolume': reply(args[0], prefs.volume.toFixed(1)); break;
+      case '_setvolume': break;   // does nothing on Android either
+      case '_settopwin': layerStyle.top = String(args[0]) === '1'; applyLayer(); break;
+      case '_setvideobounds': setBounds(args); break;
+      case '_setwinalphalevel': {
+        var a = parseInt(args[1], 10);
+        a = isNaN(a) ? 255 : a > 255 ? 255 : a < 0 ? 50 : a;
+        if (document.body) document.body.style.opacity = String(a / 255);
+        break;
+      }
+      case '_videoloadchannel': load(args[0]); break;
+      case '_videoplay': play(); break;
+      case '_videopause': pause(); break;
+      case '_videostop': stopAll(true); break;
+      case '_videoseek': seek(parseFloat(args[0])); break;
+      case '_selectaudiotrack': selectAudio(parseInt(args[0], 10)); break;
+      case '_selectsubtitlestrack': selectSubs(parseInt(args[0], 10)); break;
+      case '_settingsget': case '_settingsset': case '_exitapp': case '_rebootportal': case '_openwebbrowser':
+      case '_openappbyid': case '_showsystemsettings': case '_setstandbymode': case '_openfilebrowser': case '_dispatchappkeyevent':
+        post({ t: 'call', n: n.substring(1), a: args });
+        break;
+      default:
+        log('CallSub: no such command ' + n);
+    }
+    return null;
+  }
+
+  function modifiers() {
+    return JSON.stringify({
+      activePlayer: prefs.player === 'vlc' ? 'vlc_default' : 'exoplayer',
+      activeOptions: [],
+      options: {
+        exoplayer: { hw_acceleration: ['exo_extension_renderer_mode_on', 'exo_extension_renderer_mode_prefer'], supported_aspect_ratio: ASPECTS },
+        vlc_default: { hw_acceleration: ['vlc_hw_acceleration_disabled', 'vlc_hw_acceleration_decoding', 'vlc_hw_acceleration_full', 'vlc_hw_acceleration_automatic'], supported_aspect_ratio: ASPECTS }
+      }
+    });
+  }
+
+  function str(a) { return a == null ? null : String(a); }
+  var AndroidApp = {
+    CallSub: function (name) { return callSub(name, Array.prototype.slice.call(arguments, 2, 6).map(str)); },
+    getCurrentTime: function () { return Math.floor(positionMs() / 1000); },
+    getVideoPlayerModifiers: function () { return modifiers(); },
+    setVideoPlayerModifier: function (s) {
+      s = String(s);
+      log('setVideoPlayerModifier(' + s + ')');
+      var p = /vlc/i.test(s) ? 'vlc' : /exo|native/i.test(s) ? 'auto' : null;
+      if (p) { prefs.player = p; post({ t: 'player', v: p }); }
+      return '';
+    },
+    setDeviceUID: function (uid) { post({ t: 'call', n: 'setdeviceuid', a: [str(uid)] }); return true; },
+    isNewerVersion: function () { return false; },
+    volumeRaise: function () { setVolume(prefs.volume + 5); return true; },
+    volumeLower: function () { setVolume(prefs.volume - 5); return true; },
+    getSpeechAvailability: function () { return 'false'; },
+    startSpeech: function () { return ''; },
+    stopSpeech: function () { return ''; },
+    cancelSpeech: function () { return ''; },
+    startSpeechRecognition: function () { },
+    downloadAppUpdate: function () { return "{error:'Updates come with Dinbox for Windows'}"; },
+    updateApp: function () { return "{error:'Updates come with Dinbox for Windows'}"; },
+    installAppUpdate: function () { return "{error:'Updates come with Dinbox for Windows'}"; },
+    launchSberPayDialog: function () { },
+    openExternalDeepLink: function (url) { post({ t: 'call', n: 'openwebbrowser', a: [str(url)] }); return true; },
+    showAppsList: function () { },
+    statisticPayTv: function () { },
+    statisticPlayChannel: function (a, b) { log('statisticPlayChannel(' + a + ', ' + b + ')'); return 0; },
+    statisticSearchQuery: function () { },
+    statisticStopChannel: function () { }
+  };
+  try { Object.defineProperty(window, 'AndroidApp', { value: AndroidApp, writable: false, configurable: false, enumerable: false }); }
+  catch (e) { window.AndroidApp = AndroidApp; }
+
+  // ------------------------------------------------------------------ keyboard (remote control keys)
+
+  // Keys the Android app sends to the portal as onAppKeyEvent(code) instead of passing them to the page.
+  var KEYS = {
+    Escape: 4, BrowserBack: 4, GoBack: 4,
+    ContextMenu: 82, F8: 82,
+    F1: 183, F2: 184, F3: 185, F4: 186,
+    PageUp: 166, PageDown: 167,
+    MediaPlayPause: 85, MediaPlay: 85, MediaPause: 85, Pause: 85,
+    MediaStop: 86, MediaTrackNext: 87, MediaTrackPrevious: 88, MediaRewind: 89, MediaFastForward: 90,
+    MediaRecord: 130, F7: 165, F6: 172, BrowserSearch: 84
+  };
+  function editable(el) {
+    if (!el) return false;
+    var tag = (el.tagName || '').toLowerCase();
+    if (tag === 'textarea' || el.isContentEditable) return true;
+    if (tag !== 'input') return false;
+    var type = (el.type || 'text').toLowerCase();
+    return ['button', 'checkbox', 'radio', 'submit', 'reset', 'image', 'range', 'color', 'file'].indexOf(type) < 0;
+  }
+  function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); }
+  function appKey(code) { fire('onAppKeyEvent', [code]); }
+
+  var enterDown = 0, enterLong = false;
+  window.addEventListener('keydown', function (e) {
+    var k = e.key, code = null, host = null, typing = editable(e.target);
+    if (k === 'F11' || (k === 'Enter' && e.altKey)) host = 'fullscreen';
+    else if (k === 'F12') host = 'menu';
+    else if (k === 'F5' || (e.ctrlKey && (k === 'r' || k === 'R'))) host = 'reload';
+    else if (prefs.debug && e.ctrlKey && e.shiftKey && (k === 'I' || k === 'i')) host = 'devtools';
+    else if (e.ctrlKey && k === 'ArrowLeft') code = 89;
+    else if (e.ctrlKey && k === 'ArrowRight') code = 90;
+    else if (e.ctrlKey && (k === 'f' || k === 'F')) code = 84;
+    else if (KEYS.hasOwnProperty(k)) code = KEYS[k];
+    else if (!typing && k === 'Backspace') code = 4;
+    else if (!typing && k === ' ') code = 85;
+    if (host) { stop(e); if (!e.repeat) post({ t: 'host', a: host }); return; }
+    if (code !== null) { stop(e); if (!e.repeat) appKey(code); return; }
+    if (k === 'Enter') {   // held OK (0.7 s): onLongKeyEnter(), as on the Android box
+      if (!e.repeat) { enterDown = Date.now(); enterLong = false; }
+      else if (enterLong) stop(e);
+      else if (Date.now() - enterDown >= 700) { enterLong = true; stop(e); fire('onLongKeyEnter'); }
+    }
+  }, true);
+  window.addEventListener('keyup', function (e) {
+    if (e.key === 'Enter' && enterLong) { enterLong = false; stop(e); }
+  }, true);
+  window.addEventListener('mouseup', function (e) {
+    if (e.button === 3) { stop(e); appKey(4); }   // the mouse's back button
+  }, true);
+
+  // The mouse pointer hides after 3 s without movement in full screen.
+  var idleTimer = 0, cursorStyle = null;
+  function setCursorHidden(hidden) {
+    if (!cursorStyle) {
+      if (!document.documentElement) return;
+      cursorStyle = document.createElement('style');
+      (document.head || document.documentElement).appendChild(cursorStyle);
+    }
+    cursorStyle.textContent = hidden ? '*{cursor:none!important}' : '';
+  }
+  function cursorIdle() {
+    clearTimeout(idleTimer);
+    setCursorHidden(false);
+    if (prefs.fullscreen) idleTimer = setTimeout(function () { setCursorHidden(true); }, 3000);
+  }
+  window.addEventListener('mousemove', cursorIdle, true);
+
+  // ------------------------------------------------------------------ start
+
+  D.state = function () {
+    return { engine: cur && cur.engine, started: !!(cur && cur.started), url: cur && cur.url, tried: cur ? cur.tried.slice() : [], frames: D.frames || 0,
+      layer: { x: layerStyle.x, y: layerStyle.y, w: layerStyle.w, h: layerStyle.h, top: layerStyle.top, shown: !!(box && box.style.display !== 'none') }, aspect: aspect, prefs: prefs, screen: [screenW, screenH] };
+  };
+  window.addEventListener('pagehide', function () { stopAll(false); });
+  post({ t: 'hello', url: location.href, hls: !!Hls, mpegts: !!mpegts });
+})();

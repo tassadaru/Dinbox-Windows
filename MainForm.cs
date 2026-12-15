@@ -1,0 +1,348 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+// The Dinbox window: the portal in WebView2, full screen like a TV box (F11 switches), with a small menu (F12).
+class MainForm : Form {
+ internal int ExitCode;
+ internal CoreWebView2 Core;
+ internal Bridge Bridge;
+ internal string UserAgent;
+ readonly WebView2 web=new WebView2{Dock=DockStyle.Fill};
+ readonly Label status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.Gainsboro,BackColor=Color.Black,Font=new Font("Segoe UI",14),Text="Dinbox"};
+ readonly string portalUrl;
+ readonly string portalDomain;
+ readonly bool selfTest=Program.Opt.SelfTest!=null;
+ bool fullscreen,folded;
+ int lastCommandTick;
+ string lastCommand;
+ FormBorderStyle savedBorder;
+ Rectangle savedBounds;
+ FormWindowState savedState;
+ ContextMenuStrip menu;
+
+ internal MainForm(){
+   Text=Native.WindowTitle;
+   try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch(Exception){}
+   BackColor=Color.Black;
+   ClientSize=new Size(1280,720);
+   MinimumSize=new Size(480,300);
+   StartPosition=FormStartPosition.CenterScreen;
+   web.DefaultBackgroundColor=Color.Black;
+   Controls.Add(web);
+   Controls.Add(status);
+   status.BringToFront();   // until the portal shows
+   portalUrl=Program.Opt.SelfTestPage??Program.Opt.Portal??Program.Setting("portal")??Program.DefaultPortal;
+   Uri u;
+   portalDomain=Uri.TryCreate(portalUrl,UriKind.Absolute,out u)?Domain(u.Host):"";
+   Load+=async delegate{await Init();};
+   Shown+=delegate{if(!Program.Opt.Windowed&&Program.Setting("fullscreen")!="0")SetFullscreen(true);};
+   Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);};
+   FormClosing+=delegate{if(Bridge!=null)Bridge.Shutdown();};
+ }
+
+ static void Log(string s){Program.Log(s);}
+ internal bool IsFullscreen{get{return fullscreen;}}
+
+ // "portal.cri007.pro" -> "cri007.pro": the portal may use other names of its own domain.
+ static string Domain(string host){
+   var parts=host.ToLowerInvariant().Split('.');
+   return parts.Length>=2?parts[parts.Length-2]+"."+parts[parts.Length-1]:host.ToLowerInvariant();
+ }
+ bool PortalHost(string host){
+   host=(host??"").ToLowerInvariant();
+   if(portalDomain.Length>0&&(host==portalDomain||host.EndsWith("."+portalDomain)))return true;
+   foreach(var extra in (Program.Setting("allowhosts")??"").Split(new[]{',',' ',';'},StringSplitOptions.RemoveEmptyEntries))
+     if(host==extra.ToLowerInvariant()||host.EndsWith("."+extra.ToLowerInvariant()))return true;
+   return false;
+ }
+ internal bool Trusted(string source){
+   if(selfTest)return true;
+   Uri u;
+   if(!Uri.TryCreate(source,UriKind.Absolute,out u))return false;
+   return u.Scheme=="about"||u.Scheme=="data"||((u.Scheme=="https"||u.Scheme=="http")&&PortalHost(u.Host));
+ }
+
+ static string BrowserArguments(){
+   // Streams come from the provider's servers, which don't send the headers browsers want for cross-site
+   // video (the Android app doesn't need them): the portal window doesn't apply those checks, like the app.
+   // Only the portal's own domain can open in this window (see OnNavigationStarting).
+   return "--disable-web-security --autoplay-policy=no-user-gesture-required --disable-features=msSmartScreenProtection,LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,HardwareMediaKeyHandling --enable-features=PlatformHEVCDecoderSupport";
+ }
+
+ async Task Init(){
+   try{
+     string folder=Path.Combine(Program.DataDir,selfTest?"WebView2-test":"WebView2");
+     var options=new CoreWebView2EnvironmentOptions(BrowserArguments(),null,null,false,null);
+     var env=await CoreWebView2Environment.CreateAsync(null,folder,options);
+     await web.EnsureCoreWebView2Async(env);
+     Core=web.CoreWebView2;
+     Bridge=new Bridge(this,env);
+     string chrome=Regex.Match(env.BrowserVersionString??"","^\\d+").Value;
+     if(chrome.Length==0)chrome="130";
+     // The portal recognises the Android box by "Android" in the user agent (its android_stb device).
+     UserAgent=Program.Setting("useragent")??("Mozilla/5.0 (Linux; Android 11; DinboxWindows Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/"+chrome+".0.0.0 Safari/537.36");
+     var s=Core.Settings;
+     s.UserAgent=UserAgent;
+     s.AreDevToolsEnabled=Program.Opt.Debug;
+     s.AreDefaultContextMenusEnabled=Program.Opt.Debug;
+     s.AreBrowserAcceleratorKeysEnabled=false;
+     s.IsStatusBarEnabled=false;
+     s.IsZoomControlEnabled=false;
+     s.IsPinchZoomEnabled=false;
+     s.IsSwipeNavigationEnabled=false;
+     s.IsGeneralAutofillEnabled=false;
+     s.IsPasswordAutosaveEnabled=false;
+     s.IsBuiltInErrorPageEnabled=false;
+     s.AreHostObjectsAllowed=false;
+     await Core.AddScriptToExecuteOnDocumentCreatedAsync(PageScripts());
+     Core.WebMessageReceived+=Bridge.OnMessage;
+     Core.NavigationStarting+=OnNavigationStarting;
+     Core.NavigationCompleted+=OnNavigationCompleted;
+     Core.NewWindowRequested+=OnNewWindowRequested;
+     Core.PermissionRequested+=OnPermissionRequested;
+     Core.ProcessFailed+=OnProcessFailed;
+     Core.DocumentTitleChanged+=delegate{if(!selfTest)Text=Native.WindowTitle;};
+     if(Program.Opt.Debug)Core.WebResourceResponseReceived+=OnResponse;
+     Log("portal "+portalUrl+", user agent "+UserAgent+", player "+Bridge.Player);
+     status.Text="Opening Dinbox…";
+     Core.Navigate(portalUrl);
+     if(selfTest)StartSelfTestTimer();
+     else{
+       var t=new Timer{Interval=8000};   // VLC is ready before it's needed
+       t.Tick+=delegate{t.Dispose();Bridge.PrepareVlcSoon();};
+       t.Start();
+     }
+   }catch(Exception e){
+     Log("WebView2 start failed: "+e);
+     if(selfTest){ExitCode=3;Close();return;}
+     MessageBox.Show(this,"Dinbox couldn't open its window (Microsoft Edge WebView2).\n\n"+e.Message+"\n\nDetails: "+Program.LogFile,"Dinbox",MessageBoxButtons.OK,MessageBoxIcon.Error);
+     Close();
+   }
+ }
+
+ // hls.js and mpegts.js, kept out of the portal's own globals, then shim.js (the Android side).
+ static string PageScripts(){
+   var sb=new StringBuilder();
+   foreach(var lib in new[]{new[]{"hls","Hls"},new[]{"mpegts","mpegts"}}){
+     if(!Embedded.Has(lib[0]))continue;
+     string code=Regex.Replace(Embedded.Text(lib[0]),@"//# sourceMappingURL=\S*","");
+     string g=lib[1];
+     sb.Append("(function(){if(window.top!==window||window.__dinbox)return;var had=Object.prototype.hasOwnProperty.call(window,'"+g+"'),old=window."+g+";var exports,module,define;\n");
+     sb.Append(code);
+     sb.Append("\n;var L=window.__dinboxLibs=window.__dinboxLibs||{};L."+g+"=window."+g+";if(had)window."+g+"=old;else try{delete window."+g+";}catch(e){window."+g+"=undefined;}}).call(window);\n");
+   }
+   sb.Append(Embedded.Text("shim"));
+   return sb.ToString();
+ }
+
+ void OnNavigationStarting(object sender,CoreWebView2NavigationStartingEventArgs e){
+   Uri u;
+   if(selfTest||!Uri.TryCreate(e.Uri,UriKind.Absolute,out u))return;
+   if(u.Scheme=="about"||u.Scheme=="data")return;
+   if((u.Scheme=="https"||u.Scheme=="http")&&PortalHost(u.Host)){Log("open "+e.Uri);return;}
+   e.Cancel=true;
+   Log("kept out of the Dinbox window: "+e.Uri+(e.IsUserInitiated?" (opened in the browser)":""));
+   if(e.IsUserInitiated&&(u.Scheme=="https"||u.Scheme=="http"))Native.Open(u.AbsoluteUri);
+ }
+
+ void OnNavigationCompleted(object sender,CoreWebView2NavigationCompletedEventArgs e){
+   status.Visible=false;
+   if(e.IsSuccess){Bridge.SendPrefs();web.Focus();return;}
+   var error=e.WebErrorStatus;
+   Log("page didn't open: "+error+", HTTP "+e.HttpStatusCode);
+   // A server's own error or check page (HTTP 403, 503...) stays visible; network failures get the retry page.
+   if(error==CoreWebView2WebErrorStatus.Unknown||error==CoreWebView2WebErrorStatus.OperationCanceled||selfTest)return;
+   Core.NavigateToString(OfflinePage(error.ToString()));
+ }
+
+ static string OfflinePage(string error){
+   return "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Dinbox</title><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1320;color:#dfe6f0;font:20px 'Segoe UI',sans-serif;text-align:center}"+
+     "button{font:inherit;margin-top:28px;padding:12px 34px;border:0;border-radius:6px;background:#ff7f50;color:#0b1320}small{color:#8899aa}</style></head><body><div>"+
+     "<div style='font-size:30px'>Dinbox nu se poate conecta</div><div>Dinbox can't connect to the portal</div><p><small>"+System.Net.WebUtility.HtmlEncode(error)+"</small></p>"+
+     "<div>Verifică internetul. Reîncerc în <span id=s>15</span> s.<br><small>Check your internet connection. Retrying in a moment.</small></div>"+
+     "<button id=b autofocus>Reîncearcă / Retry</button></div><script>var n=15,s=document.getElementById('s');function go(){chrome.webview.postMessage({t:'host',a:'reload'});}"+
+     "document.getElementById('b').onclick=go;setInterval(function(){n--;if(n<=0)go();else s.textContent=n;},1000);</script></body></html>";
+ }
+
+ void OnNewWindowRequested(object sender,CoreWebView2NewWindowRequestedEventArgs e){
+   e.Handled=true;
+   Uri u;
+   if(Uri.TryCreate(e.Uri,UriKind.Absolute,out u)&&(u.Scheme=="https"||u.Scheme=="http")){
+     Log("new window: "+e.Uri+" (opened in the browser)");
+     Native.Open(u.AbsoluteUri);
+   }
+ }
+
+ void OnPermissionRequested(object sender,CoreWebView2PermissionRequestedEventArgs e){
+   var k=e.PermissionKind;
+   bool allow=k==CoreWebView2PermissionKind.Autoplay||k==CoreWebView2PermissionKind.LocalNetwork||k==CoreWebView2PermissionKind.LoopbackNetwork;
+   e.State=allow?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
+   Log("permission "+k+" for "+e.Uri+": "+(allow?"allowed":"denied"));
+ }
+
+ void OnProcessFailed(object sender,CoreWebView2ProcessFailedEventArgs e){
+   Log("WebView2 process failed: "+e.ProcessFailedKind+" "+e.Reason+" exit "+e.ExitCode);
+   if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited){
+     if(selfTest){ExitCode=4;Close();return;}
+     MessageBox.Show(this,"Dinbox's browser stopped. Start Dinbox again.\n\nDetails: "+Program.LogFile,"Dinbox",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+     Close();
+   }else if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited||e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessUnresponsive){
+     if(Bridge!=null)Bridge.StopVideo();
+     try{Core.Reload();}catch(Exception){}
+   }
+ }
+
+ // --debug: keeps a copy of the portal's scripts (portal-dump folder), to see what the portal expects.
+ async void OnResponse(object sender,CoreWebView2WebResourceResponseReceivedEventArgs e){
+   try{
+     Uri u=new Uri(e.Request.Uri);
+     if(!PortalHost(u.Host)||!(u.AbsolutePath.EndsWith(".js")||u.AbsolutePath.EndsWith(".html")||u.AbsolutePath.EndsWith(".css")))return;
+     var stream=await e.Response.GetContentAsync();
+     if(stream==null)return;
+     string rel=Regex.Replace(u.Host+u.AbsolutePath,@"[^A-Za-z0-9._/-]","_").Replace('/',Path.DirectorySeparatorChar);
+     string path=Path.Combine(Program.DataDir,"portal-dump",rel);
+     Directory.CreateDirectory(Path.GetDirectoryName(path));
+     using(var f=File.Create(path))await stream.CopyToAsync(f);
+   }catch(Exception x){Log("dump: "+x.Message);}
+ }
+
+ void Folded(bool minimized){
+   if(Core==null||minimized==folded)return;
+   folded=minimized;
+   Exec("__dinbox&&__dinbox.fire('"+(minimized?"Device.onFoldApp":"Device.onUnfoldApp")+"')");
+ }
+
+ internal void Exec(string script){
+   try{if(Core!=null)Core.ExecuteScriptAsync("try{"+script+"}catch(e){}");}catch(Exception){}
+ }
+
+ internal void SetFullscreen(bool on){
+   if(on==fullscreen)return;
+   if(on){
+     savedBorder=FormBorderStyle;
+     savedState=WindowState;
+     savedBounds=WindowState==FormWindowState.Normal?Bounds:RestoreBounds;
+     FormBorderStyle=FormBorderStyle.None;
+     WindowState=FormWindowState.Normal;
+     Bounds=Screen.FromControl(this).Bounds;
+   }else{
+     FormBorderStyle=savedBorder==FormBorderStyle.None?FormBorderStyle.Sizable:savedBorder;
+     Bounds=savedBounds.Width>0?savedBounds:new Rectangle(Bounds.X+80,Bounds.Y+80,1280,720);
+     WindowState=savedState==FormWindowState.Minimized?FormWindowState.Normal:savedState;
+   }
+   fullscreen=on;
+   if(!selfTest&&!Program.Opt.Windowed)Program.Save("fullscreen",on?"1":"0");
+   if(Bridge!=null)Bridge.SendPrefs();
+   web.Focus();
+ }
+
+ internal void ReloadPortal(){
+   if(Bridge!=null)Bridge.StopVideo();
+   Log("reloading the portal");
+   if(Core!=null)Core.Navigate(portalUrl);
+ }
+
+ internal void HostCommand(string a){
+   // The same key can arrive twice (from the page and from the window): once is enough.
+   if(a==lastCommand&&unchecked(Environment.TickCount-lastCommandTick)<400)return;
+   lastCommand=a;
+   lastCommandTick=Environment.TickCount;
+   switch(a){
+     case "fullscreen": SetFullscreen(!fullscreen); break;
+     case "menu": ShowMenu(); break;
+     case "reload": ReloadPortal(); break;
+     case "devtools": if(Program.Opt.Debug&&Core!=null)Core.OpenDevToolsWindow(); break;
+   }
+ }
+
+ protected override bool ProcessCmdKey(ref Message msg,Keys keyData){
+   // Keys that reach the window itself (before the page is open, or from the menu).
+   if(keyData==Keys.F11){HostCommand("fullscreen");return true;}
+   if(keyData==Keys.F12){HostCommand("menu");return true;}
+   return base.ProcessCmdKey(ref msg,keyData);
+ }
+
+ internal void ShowMenu(){
+   if(menu!=null)menu.Dispose();
+   menu=new ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=true,Font=new Font("Segoe UI",12)};
+   Func<string,bool,Action,ToolStripMenuItem> item=(text,check,act)=>{
+     var parts=text.Split('\t');
+     var i=new ToolStripMenuItem(parts[0]){Checked=check};
+     if(parts.Length>1)i.ShortcutKeyDisplayString=parts[1];
+     i.Click+=delegate{act();};
+     return i;
+   };
+   string player=Bridge!=null?Bridge.Player:"auto";
+   var players=new ToolStripMenuItem("Player");
+   players.DropDownItems.Add(item("Automatic: browser, VLC when needed",player=="auto",()=>Bridge.SetPlayer("auto")));
+   players.DropDownItems.Add(item("Browser player only",player=="web",()=>Bridge.SetPlayer("web")));
+   players.DropDownItems.Add(item("VLC only",player=="vlc",()=>Bridge.SetPlayer("vlc")));
+   menu.Items.Add(item("Full screen\tF11",fullscreen,()=>SetFullscreen(!fullscreen)));
+   menu.Items.Add(players);
+   menu.Items.Add(item("Reload Dinbox\tCtrl+R",false,ReloadPortal));
+   menu.Items.Add(new ToolStripSeparator());
+   menu.Items.Add(item("Open the log folder",false,()=>Native.Open(Program.DataDir)));
+   menu.Items.Add(item("About Dinbox for Windows",false,About));
+   menu.Items.Add(item("Exit\tAlt+F4",false,Close));
+   menu.Closed+=delegate{web.Focus();};
+   var size=menu.GetPreferredSize(Size.Empty);
+   menu.Show(this,new Point(Math.Max(0,(ClientSize.Width-size.Width)/2),Math.Max(0,(ClientSize.Height-size.Height)/2)));
+   if(menu.Items.Count>0)menu.Items[0].Select();
+ }
+
+ void About(){
+   MessageBox.Show(this,"Dinbox for Windows "+BuildInfo.AppVersion+"\n\nThe Dinbox portal in a Windows window (Microsoft Edge WebView2), with VLC "+BuildInfo.VlcVersion+" for streams the browser can't play.\n\n"+
+     "Portal: "+portalUrl+"\nDevice ID: "+Bridge.DeviceId+"\nSettings and log: "+Program.DataDir+"\n\nhttps://github.com/tassadaru/Dinbox-Windows","About Dinbox for Windows",MessageBoxButtons.OK,MessageBoxIcon.Information);
+ }
+
+ // ---- --selftest: tests\selftest.html drives the page; screenshots and the report go to the given folder.
+ void StartSelfTestTimer(){
+   var t=new Timer{Interval=240000};
+   t.Tick+=delegate{
+     t.Dispose();
+     Log("self-test: timed out");
+     File.WriteAllText(Path.Combine(Program.Opt.SelfTest,"report.json"),"{\"ok\":false,\"error\":\"timeout\"}");
+     ExitCode=3;
+     Close();
+   };
+   t.Start();
+ }
+
+ internal async void SelfTestMessage(Dictionary<string,object> m){
+   if(!selfTest)return;
+   object a;
+   m.TryGetValue("a",out a);
+   string dir=Program.Opt.SelfTest;
+   Directory.CreateDirectory(dir);
+   if((a as string)=="shot"){
+     string name=Regex.Replace(Convert.ToString(m["name"]),@"[^A-Za-z0-9_-]","_");
+     try{
+       using(var f=File.Create(Path.Combine(dir,name+".png")))
+         await Core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+     }catch(Exception e){Log("self-test screenshot "+name+": "+e.Message);}
+     Bridge.Post(new Dictionary<string,object>{{"t","selftest-shot"},{"name",name}});
+   }else if((a as string)=="done"){
+     object ok,report;
+     m.TryGetValue("ok",out ok);
+     m.TryGetValue("report",out report);
+     File.WriteAllText(Path.Combine(dir,"report.json"),new JavaScriptSerializer().Serialize(report),Encoding.UTF8);
+     ExitCode=ok is bool&&(bool)ok?0:1;
+     Log("self-test finished: "+(ExitCode==0?"passed":"failed"));
+     Close();
+   }else if((a as string)=="fullscreen"){
+     SetFullscreen(m.ContainsKey("on")&&m["on"] is bool&&(bool)m["on"]);
+   }
+ }
+}

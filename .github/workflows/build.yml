@@ -1,6 +1,7 @@
-# Builds Dinbox.exe on Windows with the C# compiler that comes with Windows.
-# Every push: build + Dinbox Live tests, Dinbox.exe as a downloadable artifact.
-# A tag like v1.0.0 (or v0.1.0-beta, published as a pre-release): also publishes a GitHub release with Dinbox.exe.
+# Builds Dinbox.exe on Windows with the C# compiler that comes with Windows, then runs its self-test
+# (tests/selftest.ps1: the real Dinbox.exe plays test streams; screenshots in the "selftest" artifact).
+# Every push: Dinbox.exe as a downloadable artifact.
+# A tag like v1.0.0 (or v0.2.0-beta, published as a pre-release): also publishes a GitHub release with Dinbox.exe.
 name: Build
 
 on:
@@ -12,12 +13,8 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
-      reborn_tag:
-        description: 'Dinbox Reborn release to build in (empty = latest), e.g. v2.6.1-fix12'
-        required: false
-        default: ''
       release_tag:
-        description: 'Existing Dinbox-Windows release to (re)fill with Dinbox.exe, e.g. v0.1b (empty = none)'
+        description: 'Existing Dinbox-Windows release to (re)fill with Dinbox.exe, e.g. v0.2b (empty = none)'
         required: false
         default: ''
 
@@ -30,48 +27,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  home:
-    # Dinbox Home (home/): the small Android home-screen app that opens Dinbox when Android starts.
-    # Built on Linux, where GitHub's runner has the Android SDK.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Build Dinbox Home
-        run: bash home/build.sh build/home "${{ github.run_number }}" "run ${{ github.run_number }}"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: dinbox-home
-          path: build/home/
-
   build:
-    needs: home
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v7
-        with:
-          name: dinbox-home
-          path: build/home
-
       - name: Build Dinbox.exe
         shell: powershell
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          REBORN_TAG: ${{ github.event.inputs.reborn_tag }}
           RELEASE_TAG: ${{ github.event.inputs.release_tag }}
         run: |
           $version = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { '' }
-          .\build.ps1 -Version $version -RebornTag $env:REBORN_TAG
+          .\build.ps1 -Version $version
 
-      - name: Test Dinbox Live
+      - name: Self-test
         id: test
         continue-on-error: true
         shell: powershell
         run: |
           choco install ffmpeg -y --no-progress | Out-Null
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
-          python test.py
+          .\tests\selftest.ps1
 
       - uses: actions/upload-artifact@v6
         with:
@@ -79,6 +55,15 @@ jobs:
           path: |
             build/Dinbox.exe
             build/release-notes.md
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: selftest
+          path: |
+            build/selftest/*.png
+            build/selftest/report.json
+            build/selftest/dinbox.log
 
       - name: Publish release
         if: (github.ref_type == 'tag' || github.event.inputs.release_tag != '') && steps.test.outcome == 'success'

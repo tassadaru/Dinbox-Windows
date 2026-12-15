@@ -1,59 +1,56 @@
 ﻿<#
 Builds build\Dinbox.exe (Dinbox for Windows): one standalone file with
-  - Dinbox TV:   Dinbox Reborn (https://github.com/tassadaru/Dinbox-Reborn) in Google's Android
-                 Emulator, which Dinbox.exe downloads from Google on first use (Google's terms don't
-                 allow shipping it);
-  - Dinbox Live: the native Xtream Codes player with a built-in VLC 3, used when Dinbox TV can't run.
+  - the Windows side of the Dinbox portal (Program.cs, MainForm.cs, Bridge.cs, Vlc.cs);
+  - web\shim.js: the Android box's interface (AndroidApp) that the portal page talks to;
+  - hls.js and mpegts.js: the browser player for HLS and MPEG-TS streams;
+  - the Microsoft Edge WebView2 SDK (the WebView2 runtime itself comes with Windows 10 and 11);
+  - VLC 3 (64-bit) for the streams the browser can't play.
 
-Uses the C# compiler that comes with Windows (.NET Framework 4.8); nothing to install.
-
-Where the Dinbox Reborn APK comes from (first match wins):
-  -Apk <file> -ApkVersionCode <n> -ApkVersionName <name>   a local APK
-  -Reborn <folder>, or a .\reborn folder                    a Dinbox Reborn clone or git submodule
-  otherwise                                                 Dinbox Reborn's GitHub release:
-                                                            the latest, or -RebornTag v2.6.1-fix12
-Every APK is checked against the SHA-256 that its Dinbox Reborn release publishes.
+Uses the C# compiler that comes with Windows (.NET Framework 4.8); nothing to install. Downloads, each checked
+against a pinned SHA-512 (or VideoLAN's SHA-256): the WebView2 SDK from nuget.org, hls.js and mpegts.js from
+npmjs.com, VLC from VideoLAN.
 
   .\build.ps1
-  .\build.ps1 -RebornTag v2.6.1-fix12 -Version 1.0.1
+  .\build.ps1 -Version 0.2.0-beta
   .\build.ps1 -Vlc 'C:\Program Files\VideoLAN\VLC'
   .\build.ps1 -NoVlc                  smaller exe that uses an installed VLC 3 (64-bit)
-
-Dinbox Home (home\, opens Dinbox when Android starts) is built by home/build.sh with the Android SDK;
-the GitHub workflow does that on Linux. build.ps1 embeds build\home\DinboxHome.apk, or -HomeApk <file>,
-when there is one; without it Dinbox TV still works, Dinbox.exe opens Dinbox itself.
 #>
 param(
     [string]$Version,
-    [string]$RebornTag,
-    [string]$Reborn,
-    [string]$Apk,
-    [int]$ApkVersionCode,
-    [string]$ApkVersionName,
     [string]$Vlc,
     [string]$VlcVersion = '3.0.24',
-    [string]$HomeApk,
     [switch]$NoVlc
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar makes Invoke-WebRequest very slow on PowerShell 5
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-foreach ($p in 'Apk', 'Reborn', 'Vlc', 'HomeApk') {   # before changing folder, so relative paths work
-    $v = Get-Variable -Name $p -ValueOnly
-    if ($v) { Set-Variable -Name $p -Value (Resolve-Path -LiteralPath $v).Path }
-}
+if ($Vlc) { $Vlc = (Resolve-Path -LiteralPath $Vlc).Path }   # before changing folder, so relative paths work
 Set-Location -LiteralPath $PSScriptRoot
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+# Pinned downloads: name, version, URL, SHA-512.
+$WebView2Version = '1.0.4402.50'
+$deps = @(
+    @{ Name = 'Microsoft.Web.WebView2'; Version = $WebView2Version; File = "microsoft.web.webview2.$WebView2Version.nupkg"
+       Url = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$WebView2Version/microsoft.web.webview2.$WebView2Version.nupkg"
+       Sha512 = 'E36E2B9865345BE9BBE06DC733AB3E32F3C365AF2119D22C53CEEF4605439332A0EBBAB91E9DADEEABB37445D6AA1D4A9287D41E4720C078F6759B6CD5F0D1D1' },
+    @{ Name = 'hls.js'; Version = '1.7.5'; File = 'hls.js-1.7.5.tgz'
+       Url = 'https://registry.npmjs.org/hls.js/-/hls.js-1.7.5.tgz'
+       Sha512 = '41E13BF9E0B87D0E4BA1E51B7E0F3AB5FE8CE4DAFD2CC3CCB51091378D92B0A33B0002868CD50B1459567CA94D643B416C5066C10F1533FA4A21CC7B4EF344E6' },
+    @{ Name = 'mpegts.js'; Version = '1.8.2'; File = 'mpegts.js-1.8.2.tgz'
+       Url = 'https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz'
+       Sha512 = '71960C6B99AE0121F9E70AD2E892B9206914AA7080F7A7347FE59D9D6F758C82BDB3F37A3738E64D00C935883D039BBF1B64399E3D9BDF0D59C33CDEFFD82EC4' }
+)
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { throw "C# compiler not found: $csc (needs 64-bit Windows with .NET Framework 4.8)." }
 $out = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -TotalCount 1).Trim() }
-# Accepts tags too: v1.0.0, 0.1.0-beta, and short forms like 0.1b (= 0.1.0-beta) or 1.2 (= 1.2.0).
+# Accepts tags too: v1.0.0, 0.2.0-beta, and short forms like 0.2b (= 0.2.0-beta) or 1.2 (= 1.2.0).
 $m = [regex]::Match($Version.Trim(), '^[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?([A-Za-z][0-9A-Za-z.]*))?$')
-if (-not $m.Success) { throw "Version must look like 1.0.0, 0.1.0-beta or 0.1b (got '$Version')." }
+if (-not $m.Success) { throw "Version must look like 1.0.0, 0.2.0-beta or 0.2b (got '$Version')." }
 $numericVersion = '{0}.{1}.{2}' -f $m.Groups[1].Value, $(if ($m.Groups[2].Success) { $m.Groups[2].Value } else { '0' }), $(if ($m.Groups[3].Success) { $m.Groups[3].Value } else { '0' })
 $suffix = $m.Groups[4].Value
 if ($suffix -eq 'b') { $suffix = 'beta' } elseif ($suffix -eq 'a') { $suffix = 'alpha' }
@@ -61,81 +58,35 @@ $Version = if ($suffix) { "$numericVersion-$suffix" } else { $numericVersion }  
 $prerelease = [bool]$suffix
 Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ASCII
 
-# ---- 1. Dinbox Reborn APK ----
-$RebornRepo = 'tassadaru/Dinbox-Reborn'
-# Each Dinbox Reborn release text carries "dinbox-reborn-update versionCode=N sha256=H" (its own updater reads it).
-$marker = 'dinbox-reborn-update\s+versionCode=(\d+)(?:\s+sha256=([0-9a-fA-F]{64}))?'
-
-function Get-RebornRelease([string]$tag) {
-    $api = "https://api.github.com/repos/$RebornRepo/releases/" + $(if ($tag) { "tags/$tag" } else { 'latest' })
-    $headers = @{}
-    if ($env:GITHUB_TOKEN) { $headers['Authorization'] = "Bearer $env:GITHUB_TOKEN" }
-    $release = Invoke-RestMethod -Uri $api -Headers $headers -UserAgent 'Dinbox-Windows-build'
-    $asset = @($release.assets | Where-Object { $_.name -like 'Dinbox-*.apk' }) | Select-Object -First 1
-    if (-not $asset) { throw "Dinbox Reborn $($release.tag_name) has no Dinbox-*.apk." }
-    $m = [regex]::Match([string]$release.body, $marker)
-    if (-not $m.Success) { throw "Dinbox Reborn $($release.tag_name) doesn't publish its versionCode." }
-    $sha = $m.Groups[2].Value
-    if ($asset.digest -like 'sha256:*') {
-        $digest = $asset.digest.Substring(7)
-        if ($sha -and $sha -ne $digest) { throw "Dinbox Reborn $($release.tag_name): the release text and GitHub disagree on the APK's SHA-256." }
-        $sha = $digest
-    }
-    if (-not $sha) { throw "Dinbox Reborn $($release.tag_name) doesn't publish the APK's SHA-256." }
-    [pscustomobject]@{ Tag = [string]$release.tag_name; Name = [string]$asset.name; Url = [string]$asset.browser_download_url
-                       Code = [int]$m.Groups[1].Value; Sha256 = $sha.ToUpperInvariant() }
-}
-
-function Get-RebornLocal([string]$root) {
-    $sums = Join-Path $root 'releases\SHA256SUMS'
-    if (-not (Test-Path -LiteralPath $sums)) { throw "$root isn't a Dinbox Reborn checkout (no releases\SHA256SUMS)." }
-    $files = @{}
-    foreach ($line in Get-Content -LiteralPath $sums) {
-        if ($line -match '^([0-9a-fA-F]{64})\s+\*?(\S+)\s*$') { $files[$Matches[1].ToUpperInvariant()] = Split-Path $Matches[2] -Leaf }
-    }
-    $best = $null
-    foreach ($notes in Get-ChildItem -LiteralPath (Join-Path $root 'docs\release-notes') -Filter '*.md') {
-        $m = [regex]::Match((Get-Content -LiteralPath $notes.FullName -Raw), $marker)
-        if (-not $m.Success -or -not $m.Groups[2].Success) { continue }
-        $sha = $m.Groups[2].Value.ToUpperInvariant()
-        if (-not $files.ContainsKey($sha)) { continue }
-        $file = Join-Path $root ('releases\' + $files[$sha])
-        $code = [int]$m.Groups[1].Value
-        if ((Test-Path -LiteralPath $file) -and (-not $best -or $code -gt $best.Code)) {
-            $best = [pscustomobject]@{ Tag = 'v' + $files[$sha].Substring(7, $files[$sha].Length - 11); Name = $files[$sha]; File = $file; Code = $code; Sha256 = $sha }
+# ---- 1. WebView2 SDK, hls.js, mpegts.js ----
+$depDir = Join-Path $out 'deps'
+New-Item -ItemType Directory -Path $depDir -Force | Out-Null
+foreach ($d in $deps) {
+    $file = Join-Path $depDir $d.File
+    if (-not ((Test-Path -LiteralPath $file) -and (Get-FileHash -Algorithm SHA512 -LiteralPath $file).Hash -eq $d.Sha512)) {
+        Write-Host "Downloading $($d.Name) $($d.Version) ..." -ForegroundColor Cyan
+        Invoke-WebRequest -UseBasicParsing -Uri $d.Url -OutFile $file
+        if ((Get-FileHash -Algorithm SHA512 -LiteralPath $file).Hash -ne $d.Sha512) {
+            Remove-Item -LiteralPath $file
+            throw "$($d.File) doesn't match its pinned SHA-512."
         }
     }
-    if (-not $best) { throw "No APK in $root\releases matches a release note with its versionCode and SHA-256." }
-    $best
-}
-
-if (-not $Reborn -and -not $Apk -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'reborn\releases\SHA256SUMS'))) {
-    $Reborn = Join-Path $PSScriptRoot 'reborn'
-}
-if ($Apk) {
-    if (-not ($ApkVersionCode -gt 0 -and $ApkVersionName)) { throw '-Apk needs -ApkVersionCode and -ApkVersionName (see scripts/build.sh in Dinbox Reborn).' }
-    $src = [pscustomobject]@{ Tag = 'local'; Name = Split-Path $Apk -Leaf; File = $Apk; Code = $ApkVersionCode; Sha256 = $null }
-    $apkName = $ApkVersionName
-    Write-Warning "Using a local APK that no Dinbox Reborn release vouches for: $Apk"
-} elseif ($Reborn) {
-    $src = Get-RebornLocal $Reborn
-    Write-Host "Dinbox Reborn from $Reborn" -ForegroundColor Cyan
-} else {
-    $src = Get-RebornRelease $RebornTag
-    $file = Join-Path $out $src.Name
-    if (-not ((Test-Path -LiteralPath $file) -and (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash -eq $src.Sha256)) {
-        Write-Host "Downloading $($src.Name) from Dinbox Reborn $($src.Tag) ..." -ForegroundColor Cyan
-        Invoke-WebRequest -UseBasicParsing -Uri $src.Url -OutFile $file
+    $dir = Join-Path $depDir ($d.Name + '-' + $d.Version)
+    if (-not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        if ($d.File.EndsWith('.nupkg')) { [IO.Compression.ZipFile]::ExtractToDirectory($file, $dir) }
+        else { & tar.exe -xzf $file -C $dir; if ($LASTEXITCODE) { throw "Couldn't unpack $($d.File)." } }
     }
-    $src | Add-Member -NotePropertyName File -NotePropertyValue $file
+    $d.Dir = $dir
 }
-$Apk = $src.File
-$apkHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Apk).Hash
-if ($src.Sha256 -and $apkHash -ne $src.Sha256) { throw "$Apk doesn't match the SHA-256 published by Dinbox Reborn $($src.Tag)." }
-if (-not $apkName) { $apkName = $src.Name -replace '^Dinbox-', '' -replace '\.apk$', '' }
-$apkCode = $src.Code
-$rebornTagUsed = $src.Tag
-Write-Host "Dinbox Reborn $apkName (versionCode $apkCode)" -ForegroundColor Green
+$wv2 = $deps[0].Dir
+$wv2Core = Join-Path $wv2 'lib\net462\Microsoft.Web.WebView2.Core.dll'
+$wv2WinForms = Join-Path $wv2 'lib\net462\Microsoft.Web.WebView2.WinForms.dll'
+$wv2Loader = Join-Path $wv2 'runtimes\win-x64\native\WebView2Loader.dll'
+$hlsJs = Join-Path $deps[1].Dir 'package\dist\hls.min.js'
+$mpegtsJs = Join-Path $deps[2].Dir 'package\dist\mpegts.js'
+foreach ($f in $wv2Core, $wv2WinForms, $wv2Loader, $hlsJs, $mpegtsJs) { if (-not (Test-Path -LiteralPath $f)) { throw "Missing $f" } }
+Write-Host "WebView2 SDK $WebView2Version, hls.js $($deps[1].Version), mpegts.js $($deps[2].Version)" -ForegroundColor Green
 
 # ---- 2. VLC 3 (64-bit) ----
 $vlcZip = Join-Path $out 'vlc.zip'
@@ -181,19 +132,21 @@ if ($NoVlc) {
     if ($machine -ne 0x8664) { throw "$Vlc is not 64-bit VLC. Use VLC 3 for Windows 64-bit." }
     $ver = [regex]::Match([string](Get-Item -LiteralPath $libvlc).VersionInfo.ProductVersion, '\d+(\.\d+)+')
     if ($ver.Success) { $VlcVersion = $ver.Value }
-    if (-not $VlcVersion.StartsWith('3.')) { throw "Dinbox Live needs VLC 3 (found $VlcVersion in $Vlc)." }
+    if (-not $VlcVersion.StartsWith('3.')) { throw "Dinbox needs VLC 3 (found $VlcVersion in $Vlc)." }
     $sig = Get-AuthenticodeSignature -LiteralPath $libvlc
     if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'VideoLAN') {
         Write-Warning "libvlc.dll in $Vlc is not validly signed by VideoLAN (status: $($sig.Status))."
     }
     Write-Host "VLC $VlcVersion from $Vlc" -ForegroundColor Green
 
-    # Only what libVLC needs: the two DLLs and the plugins, without the Qt interface plugin and the
-    # plugin cache (it would be stale). VLC's licence and source pointer travel with it.
+    # Only what libVLC needs: the two DLLs, the plugins (without the Qt interface and the stale plugin cache) and
+    # vlc-cache-gen.exe, which rebuilds the cache once VLC is unpacked. VLC's licence and source pointer travel with it.
     $stage = Join-Path $out 'vlc-stage'
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     New-Item -ItemType Directory -Path $stage | Out-Null
     Copy-Item -LiteralPath $libvlc, (Join-Path $Vlc 'libvlccore.dll') -Destination $stage
+    $cacheGen = Join-Path $Vlc 'vlc-cache-gen.exe'
+    if (Test-Path -LiteralPath $cacheGen) { Copy-Item -LiteralPath $cacheGen -Destination $stage }
     Copy-Item -LiteralPath (Join-Path $Vlc 'plugins') -Destination $stage -Recurse
     Remove-Item -LiteralPath (Join-Path $stage 'plugins\gui') -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath (Join-Path $stage 'plugins\plugins.dat') -Force -ErrorAction SilentlyContinue
@@ -210,54 +163,39 @@ if ($NoVlc) {
     $vlcHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $vlcZip).Hash
 }
 
-# ---- 3. Dinbox Home (optional) ----
-if (-not $HomeApk -and (Test-Path -LiteralPath (Join-Path $out 'home\DinboxHome.apk'))) { $HomeApk = Join-Path $out 'home\DinboxHome.apk' }
-$homeCode = 0
-if ($HomeApk) {
-    $codeFile = [IO.Path]::ChangeExtension($HomeApk, '.txt')
-    $homeCode = if (Test-Path -LiteralPath $codeFile) { [int](Get-Content -LiteralPath $codeFile -TotalCount 1).Trim() } else { 1 }
-    Write-Host "Dinbox Home from $HomeApk (versionCode $homeCode)" -ForegroundColor Green
-} else {
-    Write-Warning 'No Dinbox Home APK (build it with home/build.sh): Android will not open Dinbox by itself after it starts.'
-}
-
-# ---- 4. Build info and compile ----
+# ---- 3. Build info and compile ----
 $info = @"
 // Generated by build.ps1. Do not edit.
 using System.Reflection;
 [assembly: AssemblyTitle("Dinbox for Windows")]
 [assembly: AssemblyProduct("Dinbox for Windows")]
-[assembly: AssemblyDescription("Dinbox TV (Dinbox Reborn in the Android emulator), with Dinbox Live as the fallback")]
+[assembly: AssemblyDescription("The Dinbox portal in a Windows window, with VLC for the streams the browser can't play")]
 [assembly: AssemblyVersion("$numericVersion.0")]
 [assembly: AssemblyFileVersion("$numericVersion.0")]
-[assembly: AssemblyInformationalVersion("$Version (Dinbox Reborn $apkName, VLC $VlcVersion)")]
+[assembly: AssemblyInformationalVersion("$Version (WebView2 SDK $WebView2Version, VLC $VlcVersion)")]
 static class BuildInfo {
  internal const string AppVersion="$Version";
- internal const string ApkSha256="$apkHash";
- internal const int ApkCode=$apkCode;
- internal const string ApkName="$apkName";
+ internal const string WebView2Version="$WebView2Version";
  internal const string VlcVersion="$VlcVersion";
  internal const string VlcSha256="$vlcHash";
- internal const int HomeCode=$homeCode;
 }
 "@
 Set-Content -LiteralPath (Join-Path $out 'BuildInfo.cs') -Value $info -Encoding UTF8
 
 $exe = Join-Path $out 'Dinbox.exe'
 $cscArgs = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/win32icon:Dinbox.ico',
-    '/r:System.Net.Http.dll', '/r:System.Web.Extensions.dll', '/r:System.Security.dll', '/r:System.Management.dll',
-    '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.Xml.Linq.dll',
-    '/resource:config.ini,config', "/resource:$Apk,app")
+    '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
+    "/r:$wv2Core", "/r:$wv2WinForms",
+    "/resource:$wv2Core,wv2core", "/resource:$wv2WinForms,wv2winforms", "/resource:$wv2Loader,wv2loader",
+    '/resource:web\shim.js,shim', "/resource:$hlsJs,hls", "/resource:$mpegtsJs,mpegts")
 if (-not $NoVlc) { $cscArgs += "/resource:$vlcZip,vlc" }
-if ($HomeApk) { $cscArgs += "/resource:$HomeApk,home" }
-$cscArgs += @("/out:$exe", 'Program.cs', 'Tv.cs', 'Sdk.cs', 'Player.cs', 'Xtream.cs', 'Live.cs', (Join-Path $out 'BuildInfo.cs'))
+$cscArgs += @("/out:$exe", 'Program.cs', 'MainForm.cs', 'Bridge.cs', 'Vlc.cs', (Join-Path $out 'BuildInfo.cs'))
 Write-Host 'Compiling ...' -ForegroundColor Cyan
 & $csc @cscArgs
 if ($LASTEXITCODE) { throw 'Compilation failed.' }
 
 $size = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB)
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash
-$rebornLink = if ($rebornTagUsed -eq 'local') { "Dinbox Reborn $apkName (local APK)" } else { "[Dinbox Reborn $apkName](https://github.com/$RebornRepo/releases/tag/$rebornTagUsed)" }
 $repoUrl = if ($env:GITHUB_REPOSITORY) { "https://github.com/$env:GITHUB_REPOSITORY" } else { 'https://github.com/tassadaru/Dinbox-Windows' }
 # This version's section of CHANGELOG.md ("## <version>" up to the next "## ") goes into the notes.
 $changes = @()
@@ -279,17 +217,18 @@ $vlcLine = if ($NoVlc) { 'VLC: uses the installed VLC 3 (64-bit)' } else { "VLC 
 Set-Content -LiteralPath (Join-Path $out 'release-notes.md') -Encoding UTF8 -Value @(
     "**Dinbox for Windows $Version**",
     '',
-    "**How to install and fix problems / Cum instalezi și rezolvi problemele:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
+    "**Cum instalezi și rezolvi problemele / How to install and fix problems:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
     '',
-    $(if ($prerelease) { "This is a test release. If something doesn't work, [open an issue]($repoUrl/issues) and attach ``%LOCALAPPDATA%\DinboxWindows\startup.log``.`n" } else { '' }),
-    $(if ($changesText) { "### Ce e nou / What's new`r`n`r`n$changesText`r`n`r`nAll versions / Toate versiunile: [CHANGELOG.md]($repoUrl/blob/main/CHANGELOG.md)`r`n" } else { '' }),
+    $(if ($prerelease) { "Aceasta este o versiune de test. Dacă ceva nu merge, [deschide un issue]($repoUrl/issues) și atașează ``%LOCALAPPDATA%\DinboxWindows\dinbox.log``. / This is a test release. If something doesn't work, [open an issue]($repoUrl/issues) and attach ``%LOCALAPPDATA%\DinboxWindows\dinbox.log``.`n" } else { '' }),
+    $(if ($changesText) { "### Ce e nou / What's new`r`n`r`n$changesText`r`n`r`nToate versiunile / All versions: [CHANGELOG.md]($repoUrl/blob/main/CHANGELOG.md)`r`n" } else { '' }),
     "### Ce conține / What's inside",
     '',
-    "* Dinbox TV: $rebornLink (versionCode $apkCode) in Google's Android Emulator, downloaded from Google on first use",
-    "* Dinbox Live: the native Xtream Codes player, $vlcLine; opens by itself when Dinbox TV can't run",
+    "* The Dinbox portal in Microsoft Edge WebView2 (SDK $WebView2Version; the runtime comes with Windows 10 and 11)",
+    "* Browser player: hls.js $($deps[1].Version), mpegts.js $($deps[2].Version)",
+    "* $vlcLine, for the streams the browser can't play",
     '',
     "SHA-256 of ``Dinbox.exe``: ``$hash``")
 Write-Host ''
 Write-Host "Built $exe ($size MB)" -ForegroundColor Green
-Write-Host "  Dinbox for Windows ${Version}: Dinbox Reborn $apkName ($rebornTagUsed), VLC $VlcVersion"
+Write-Host "  Dinbox for Windows ${Version}: WebView2 SDK $WebView2Version, VLC $VlcVersion"
 Write-Host "  SHA-256 $hash"

@@ -6,3 +6,6 @@
 *.sh text eol=lf
 *.java text
 *.xml text
+*.js text
+*.html text
+*.py text
