@@ -178,9 +178,10 @@ virtualisation is on"**:
 
 | Message or problem | What to do |
 |---|---|
-| **"Android didn't finish starting within 8 minutes"** | Close the emulator window and open Dinbox again. The first start is the slowest, especially on a hard disk (not SSD). On a laptop, plug in the charger. |
+| **"Android didn't finish starting within 8 minutes"** | Close the emulator window and open Dinbox again. The first start is the slowest, especially on a hard disk (not SSD). On a laptop, plug in the charger. If you have other Android emulators (Nox, LDPlayer, BlueStacks), close them first. |
+| **"The Android emulator closed before Android finished starting"** | The emulator window was closed (or crashed) during the start. Open Dinbox again and let it finish; the window shows Dinbox by itself. |
 | **"The Android emulator stopped (exit code …)"** | Restart the PC and try again. Update the graphics card driver. Check [virtualisation](#virtualisation). |
-| **"Port 5590 is already used by another Android emulator"** | Close other Android emulators (Android Studio, BlueStacks, …) and open Dinbox again. |
+| **"Port 5582 is already used by another Android emulator"** | Close other Android emulators (Android Studio, BlueStacks, …) and open Dinbox again. |
 | **"This Android emulator image can't run ARM apps…"** | Dinbox TV can't work with this version of the emulator; Dinbox Live opens instead. Please [report it](#asking-for-help), with `startup.log`. |
 | **"Replace the Dinbox app?"** | The emulator already has another Dinbox (probably the original). **Replace it** installs Dinbox Reborn; you'll sign in again. **Keep the current app** leaves it as it is. |
 | **"Android refused to install Dinbox: …"** or **"Android didn't accept the Dinbox app and gave no reason"** | Open Dinbox again: Android is often still busy on its very first start, and the next start continues from there (nothing is downloaded again). If it keeps happening, [report it](#asking-for-help) with `startup.log`. |

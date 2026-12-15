@@ -10,13 +10,38 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.1-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.2-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.1-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, înlocuită de 0.1.2-beta / internal test, superseded by 0.1.2-beta |
 | 0.1.0-beta (`v0.1b`) | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.1.1-beta / superseded by 0.1.1-beta |
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
 
 ---
+
+## 0.1.2-beta
+
+**Română**
+
+* **Repară Dinbox TV care nu găsea emulatorul pornit.** Androidul pornea în mai puțin de un minut,
+  dar Dinbox nu îl vedea și aștepta 8 minute (văzut pe un PC cu LDPlayer și Nox instalate). Dinbox
+  vorbește acum cu emulatorul pe un canal propriu, pe care alte emulatoare nu îl mai pot încurca, și
+  folosește un port pe care Android îl găsește singur. Dacă tot nu îl vede după un minut, îl caută
+  din nou.
+* Dacă închizi fereastra emulatorului înainte să pornească Android, Dinbox nu mai așteaptă 8
+  minute: trece imediat la Dinbox Live, cu un mesaj clar.
+* `startup.log` arată acum ce vede Dinbox în timp ce pornește Android, ca problemele să fie mai ușor
+  de găsit.
+
+**English**
+
+* **Fixes Dinbox TV not finding the running emulator.** Android started in under a minute, but
+  Dinbox didn't see it and waited 8 minutes (seen on a PC with LDPlayer and Nox installed). Dinbox
+  now talks to the emulator over its own channel, which other emulators can no longer disturb, and
+  uses a port Android finds by itself. If it still doesn't see it after a minute, it looks again.
+* If you close the emulator window before Android has started, Dinbox no longer waits 8 minutes: it
+  switches to Dinbox Live straight away, with a clear message.
+* `startup.log` now shows what Dinbox sees while Android starts, so problems are easier to find.
 
 ## 0.1.1-beta
 

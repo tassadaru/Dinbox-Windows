@@ -34,7 +34,11 @@ interface ITvHost {
 class Tv {
  internal const string Name="DinboxReborn",Package="tv.dinboxtv.stb";
  internal const string Activity=Package+"/ru.dienet.wolfy.tv.androidstb.view.SplashActivity";
- internal const int Port=5590;
+ // Console port; adb uses Port+1. It must stay within 5554-5584: adb finds emulators there by
+ // itself, even after its server restarts (other emulators such as Nox or LDPlayer restart it).
+ internal const int Port=5582;
+ // Dinbox's own adb server port, so other tools' adb servers (Nox, LDPlayer, ...) can't take it over.
+ const string AdbServerPort="5041";
  internal const string Target="android-35";
  internal const string ImageId="system-images;android-35;google_apis_playstore;x86_64";
  internal const string ImageDir=@"system-images\android-35\google_apis_playstore\x86_64";
@@ -42,7 +46,7 @@ class Tv {
  internal static readonly string Root=Ascii(Program.DataDir)?Program.DataDir:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DinboxWindows");
  static readonly string home=Path.Combine(Root,"avd");
  internal static readonly string LogFile=Path.Combine(Program.DataDir,"startup.log");
- const string Serial="emulator-5590",Device="-s "+Serial+" ";
+ static readonly string Serial="emulator-"+Port,Device="-s "+Serial+" ";
 
  readonly ITvHost host;
  readonly CancellationToken token;
@@ -132,6 +136,7 @@ class Tv {
    vars["ANDROID_AVD_HOME"]=home;
    vars["ANDROID_HOME"]=sdk;
    vars["ANDROID_SDK_ROOT"]=sdk;
+   vars["ANDROID_ADB_SERVER_PORT"]=AdbServerPort;
    if(Root!=Program.DataDir){
      string user=Path.Combine(Root,"android-home"),temp=Path.Combine(Root,"tmp");
      Directory.CreateDirectory(user);Directory.CreateDirectory(temp);
@@ -232,13 +237,29 @@ class Tv {
 
  void WaitForBoot(){
    var timer=Stopwatch.StartNew();
+   var check=Stopwatch.StartNew();
+   bool restarted=false;
    while(Adb(Device+"shell getprop sys.boot_completed")!="1"){
      token.ThrowIfCancellationRequested();
      if(child!=null&&child.HasExited&&child.ExitCode!=0)
        throw new TvUnavailable("The Android emulator stopped (exit code "+child.ExitCode+"). Check that virtualisation is on and that port "+Port+" is free.",false);
      if(timer.Elapsed.TotalMinutes>8)throw new TvUnavailable("Android didn't finish starting within 8 minutes. Close the Dinbox emulator window and try again.",false);
+     if(check.Elapsed.TotalSeconds>=30){
+       check.Restart();
+       string devices=Adb("devices",30);
+       Log("adb devices: "+devices.Replace("\r","").Replace("\n"," | "));
+       if(timer.Elapsed.TotalSeconds>40&&!EmulatorRunning())
+         throw new TvUnavailable("The Android emulator closed before Android finished starting. Open Dinbox again.",false);
+       // adb hasn't seen the emulator after a minute: restart adb's server, which looks for it again.
+       if(!restarted&&timer.Elapsed.TotalSeconds>60&&!devices.Contains(Serial)){
+         restarted=true;
+         Log("adb kill-server: "+Adb("kill-server",30));
+         Log("adb start-server: "+Adb("start-server",60));
+       }
+     }
      Thread.Sleep(1500);
    }
+   Log("Android started after "+(int)timer.Elapsed.TotalSeconds+" s");
    // On a first start Android reports "booted" well before its package manager can install apps.
    Report("Waiting for Android to be ready…");
    var ready=Stopwatch.StartNew();
@@ -308,19 +329,27 @@ class Tv {
    return text.Length>300?text.Substring(0,300)+"…":text;
  }
 
- // Only stops an emulator this run started (after a failure or when the user picks Dinbox Live).
- internal void StopEmulator(){
-   if(child==null)return;
-   try{Log("emu kill: "+Shell(adb,Device+"emu kill",10,CancellationToken.None));Thread.Sleep(1500);}catch(Exception){}
+ // Process ids of this AVD's emulator (qemu) processes.
+ static List<int> EmulatorProcesses(){
+   var ids=new List<int>();
    try{
      using(var search=new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name LIKE 'qemu-system%'"))
        foreach(ManagementObject o in search.Get())
          using(o){
            string line=Convert.ToString(o["CommandLine"]);
-           if(line.Contains("-avd "+Name)||line.Contains(Name+".avd"))
-             try{using(var p=Process.GetProcessById(Convert.ToInt32(o["ProcessId"])))p.Kill();}catch(Exception){}
+           if(line.Contains("-avd "+Name)||line.Contains(Name+".avd"))ids.Add(Convert.ToInt32(o["ProcessId"]));
          }
-   }catch(Exception){}
+   }catch(Exception e){Log("Process list unavailable: "+e.Message);ids.Add(-1);}   // unknown: assume running
+   return ids;
+ }
+ static bool EmulatorRunning(){return EmulatorProcesses().Count>0;}
+
+ // Only stops an emulator this run started (after a failure or when the user picks Dinbox Live).
+ internal void StopEmulator(){
+   if(child==null)return;
+   try{Log("emu kill: "+Shell(adb,Device+"emu kill",10,CancellationToken.None));Thread.Sleep(1500);}catch(Exception){}
+   foreach(int id in EmulatorProcesses())
+     if(id>0)try{using(var p=Process.GetProcessById(id))p.Kill();}catch(Exception){}
    Kill(child);
    child=null;
  }
