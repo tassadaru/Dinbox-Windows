@@ -183,6 +183,7 @@ virtualisation is on"**:
 | **"Port 5590 is already used by another Android emulator"** | Close other Android emulators (Android Studio, BlueStacks, …) and open Dinbox again. |
 | **"This Android emulator image can't run ARM apps…"** | Dinbox TV can't work with this version of the emulator; Dinbox Live opens instead. Please [report it](#asking-for-help), with `startup.log`. |
 | **"Replace the Dinbox app?"** | The emulator already has another Dinbox (probably the original). **Replace it** installs Dinbox Reborn; you'll sign in again. **Keep the current app** leaves it as it is. |
+| **"Android refused to install Dinbox: …"** or **"Android didn't accept the Dinbox app and gave no reason"** | Open Dinbox again: Android is often still busy on its very first start, and the next start continues from there (nothing is downloaded again). If it keeps happening, [report it](#asking-for-help) with `startup.log`. |
 | **"Dinbox didn't open"** or **"Dinbox closed while it was starting"** | Open Dinbox again. If it keeps happening, [report it](#asking-for-help). |
 | Black or frozen emulator window | Close it and open Dinbox again. Update the graphics card driver. |
 

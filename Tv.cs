@@ -239,6 +239,14 @@ class Tv {
      if(timer.Elapsed.TotalMinutes>8)throw new TvUnavailable("Android didn't finish starting within 8 minutes. Close the Dinbox emulator window and try again.",false);
      Thread.Sleep(1500);
    }
+   // On a first start Android reports "booted" well before its package manager can install apps.
+   Report("Waiting for Android to be ready…");
+   var ready=Stopwatch.StartNew();
+   while(!Adb(Device+"shell pm path android",20).Contains("package:")&&ready.Elapsed.TotalMinutes<3){
+     token.ThrowIfCancellationRequested();
+     Thread.Sleep(2000);
+   }
+   Log("Package manager ready after "+(int)ready.Elapsed.TotalSeconds+" s");
  }
 
  int Installed(){
@@ -253,21 +261,51 @@ class Tv {
    try{
      Embedded.Extract("app",path);
      if(Embedded.Sha256(path)!=BuildInfo.ApkSha256)throw new TvUnavailable("The Dinbox app inside Dinbox.exe is damaged. Download Dinbox.exe again.",false);
-     string result=Adb(Device+"install -r \""+path+"\"",240);
-     Log("install: "+result);
+     // Play Protect would otherwise check (and can hold up) an app installed over adb in this private emulator.
+     Adb(Device+"shell settings put global verifier_verify_adb_installs 0");
+     string result=InstallApk(path,true);
      if(result.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")||result.Contains("signatures do not match")){
        if(!host.Ask("Replace the Dinbox app?",
            "The Dinbox app already inside Dinbox TV is signed differently; it's probably the original Dinbox.\n\n"+
            "To install Dinbox Reborn "+BuildInfo.ApkName+" it has to be removed first. Its login and settings are deleted, so you sign in to Dinbox again afterwards.",
            null,"Replace it","Keep the current app")){Log("Kept the installed app.");return;}
        Log("uninstall: "+Adb(Device+"uninstall "+Package,60));
-       result=Adb(Device+"install \""+path+"\"",240);
-       Log("install: "+result);
+       result=InstallApk(path,false);
      }
      if(result.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))return;
      if(result.Contains("NO_MATCHING_ABIS"))throw new TvUnavailable("This Android emulator image can't run Dinbox Reborn (no ARM support).",true);
-     if(!result.Contains("Success"))throw new TvUnavailable("Android refused to install Dinbox: "+FirstLines(result,2),false);
+     if(!result.Contains("Success")){
+       string reason=Reason(result);
+       throw new TvUnavailable(reason.Length>0?"Android refused to install Dinbox: "+reason
+         :"Android didn't accept the Dinbox app and gave no reason. Open Dinbox again; if it keeps happening, report it with startup.log.",false);
+     }
    }finally{try{File.Delete(path);}catch(Exception){}}
+ }
+
+ // adb install, up to three tries: right after a first boot Android may refuse without a reason.
+ // Later tries copy the APK to the device first (--no-streaming), which also gives clearer errors.
+ string InstallApk(string path,bool replace){
+   string result="";
+   for(int attempt=1;attempt<=3;attempt++){
+     token.ThrowIfCancellationRequested();
+     result=Adb(Device+"install "+(replace?"-r ":"")+(attempt>1?"--no-streaming ":"")+"\""+path+"\"",240);
+     Log("install (try "+attempt+"): "+result);
+     if(result.Contains("Success")||Regex.IsMatch(result,"INSTALL_FAILED_|INSTALL_PARSE_FAILED_|signatures do not match"))break;
+     if(attempt<3){
+       Report("Android isn't ready to install Dinbox yet, trying again…");
+       for(int i=0;i<10;i++){token.ThrowIfCancellationRequested();Thread.Sleep(1000);}
+     }
+   }
+   return result;
+ }
+
+ // The useful part of adb's answer, without its progress lines and the APK's path.
+ static string Reason(string result){
+   var lines=(result??"").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(l=>l.Trim())
+     .Where(l=>l.Length>0&&!l.StartsWith("Performing ")&&!Regex.IsMatch(l,@"file pushed|^\[\s*\d+%\]"));
+   string text=string.Join(" ",lines);
+   text=Regex.Replace(text,@"adb(\.exe)?: failed to install .*?\.apk:\s*","").Trim();
+   return text.Length>300?text.Substring(0,300)+"…":text;
  }
 
  // Only stops an emulator this run started (after a failure or when the user picks Dinbox Live).

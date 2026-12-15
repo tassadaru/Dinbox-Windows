@@ -194,6 +194,7 @@ virtualisation is on”** (*Dinbox TV nu poate rula până nu pornești virtuali
 | **„Port 5590 is already used by another Android emulator”** (*portul e folosit de alt emulator*) | Închide celelalte emulatoare Android (Android Studio, BlueStacks, …) și deschide Dinbox din nou. |
 | **„This Android emulator image can't run ARM apps…”** (*nu poate rula aplicații ARM*) | Dinbox TV nu poate merge cu această versiune de emulator; se deschide Dinbox Live. Te rog [raportează](#cum-ceri-ajutor), cu `startup.log`. |
 | **„Replace the Dinbox app?”** (*Înlocuiești aplicația Dinbox?*) | Emulatorul are deja alt Dinbox (probabil cel original). **Replace it** (*Înlocuiește-l*) instalează Dinbox Reborn; vei intra din nou în cont. **Keep the current app** (*Păstrează aplicația*) îl lasă cum e. |
+| **„Android refused to install Dinbox: …”** sau **„Android didn't accept the Dinbox app and gave no reason”** (*Android nu a acceptat aplicația Dinbox*) | Deschide Dinbox din nou: la prima pornire Android e adesea încă ocupat, iar pornirea următoare continuă de acolo (nu se descarcă nimic din nou). Dacă se repetă, [raportează](#cum-ceri-ajutor) cu `startup.log`. |
 | **„Dinbox didn't open”** sau **„Dinbox closed while it was starting”** (*Dinbox nu s-a deschis / s-a închis la pornire*) | Deschide Dinbox din nou. Dacă se repetă, [raportează](#cum-ceri-ajutor). |
 | Fereastra emulatorului e neagră sau înghețată | Închide-o și deschide Dinbox din nou. Actualizează driverul plăcii video. |
 
