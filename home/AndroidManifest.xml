@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dinbox Home: Android's home screen inside Dinbox TV. It opens Dinbox (tv.dinboxtv.stb) when
+     Android starts and whenever Home is pressed, like a TV box. Dinbox itself is not changed. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.tassadaru.dinboxhome">
+
+    <!-- Android 11+ only lets an app see packages it names. -->
+    <queries>
+        <package android:name="tv.dinboxtv.stb" />
+    </queries>
+
+    <application
+        android:label="Dinbox Home"
+        android:allowBackup="false">
+        <activity
+            android:name=".HomeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

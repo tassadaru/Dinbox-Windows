@@ -30,10 +30,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  home:
+    # Dinbox Home (home/): the small Android home-screen app that opens Dinbox when Android starts.
+    # Built on Linux, where GitHub's runner has the Android SDK.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build Dinbox Home
+        run: bash home/build.sh build/home "${{ github.run_number }}" "run ${{ github.run_number }}"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dinbox-home
+          path: build/home/
+
   build:
+    needs: home
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: dinbox-home
+          path: build/home
 
       - name: Build Dinbox.exe
         shell: powershell

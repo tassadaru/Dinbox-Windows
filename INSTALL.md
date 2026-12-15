@@ -94,6 +94,9 @@ Codul lung afișat trebuie să fie același cu **SHA-256** din notele versiunii.
 
   Merge și mouse-ul: un clic e ca o atingere. Bara subțire de lângă fereastră are butoanele
   **Înapoi (◁)**, **Acasă (○)** și volum.
+* **Dinbox se deschide singur** de fiecare dată când pornește Android și revine când apeși **Acasă
+  (○)**, ca pe un TV box. Dacă Dinbox se închide imediat de două ori la rând, apare un ecran închis
+  la culoare cu butoanele **Open Dinbox** și **Android settings**.
 * **Ca să oprești:** închide fereastra emulatorului cu **X**.
 * **Următoarele porniri** durează cam un minut: deschide din nou `Dinbox.exe`.
 * **Actualizări:** Dinbox din Dinbox TV se actualizează singur, ca pe televizor. Când apare un

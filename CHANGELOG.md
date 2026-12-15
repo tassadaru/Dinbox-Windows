@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.2-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.3-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.2-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.3-beta / internal test, included in 0.1.3-beta |
 | 0.1.1-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, înlocuită de 0.1.2-beta / internal test, superseded by 0.1.2-beta |
 | 0.1.0-beta (`v0.1b`) | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.1.1-beta / superseded by 0.1.1-beta |
 
@@ -18,6 +19,26 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 [English](INSTALL.en.md)
 
 ---
+
+## 0.1.3-beta
+
+**Română**
+
+* **Androidul deschide singur Dinbox când pornește.** O aplicație mică nouă, *Dinbox Home*, devine
+  ecranul principal al Androidului din Dinbox TV: la fiecare pornire și la fiecare apăsare pe
+  **Acasă (○)** deschide Dinbox, ca pe un TV box. Merge și când Dinbox.exe nu mai apucă să deschidă
+  Dinbox. Aplicația Dinbox Reborn rămâne neschimbată și se actualizează singură în continuare.
+* Dacă Dinbox se închide imediat de două ori la rând, Dinbox Home se oprește și arată butoanele
+  **Open Dinbox** și **Android settings**, în loc să încerce la nesfârșit.
+
+**English**
+
+* **Android opens Dinbox by itself when it starts.** A small new app, *Dinbox Home*, becomes the
+  home screen of the Android inside Dinbox TV: every time Android starts and every time **Home (○)**
+  is pressed, it opens Dinbox, like a TV box. This also works when Dinbox.exe doesn't get to open
+  Dinbox itself. The Dinbox Reborn app is unchanged and keeps updating itself.
+* If Dinbox closes straight away twice in a row, Dinbox Home stops and shows **Open Dinbox** and
+  **Android settings** buttons instead of trying forever.
 
 ## 0.1.2-beta
 

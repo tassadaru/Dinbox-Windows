@@ -3,3 +3,6 @@
 *.cs text
 *.md text
 *.ico binary
+*.sh text eol=lf
+*.java text
+*.xml text

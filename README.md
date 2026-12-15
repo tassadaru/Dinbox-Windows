@@ -38,6 +38,8 @@ The file is unsigned, so Windows may say *"Windows protected your PC"*: press **
    already has the same parts is used instead of downloading. Downloads resume if interrupted.
 2. It checks that the PC can run the emulator (virtualisation) and that the emulator image can run
    ARM apps. Then it starts Android, installs Dinbox Reborn from inside Dinbox.exe and opens it.
+   It also installs **Dinbox Home** (`home/`), a tiny home-screen app, so Android opens Dinbox by
+   itself every time it starts, like a TV box.
    The first start takes a few minutes; later starts take about a minute.
 3. **Dinbox Live takes over** when any of that fails, and at any time if you press **Use Dinbox Live
    instead** in the start window.
@@ -104,7 +106,10 @@ compiler that comes with Windows, and:
 2. Downloads VLC 3.0.24 (64-bit zip) from VideoLAN and checks VideoLAN's SHA-256. If that fails, it
    uses an installed VLC 3. To choose a folder: `-Vlc 'C:\Program Files\VideoLAN\VLC'`. `-NoVlc`
    builds a smaller exe that uses an installed VLC 3 instead.
-3. Builds `build\Dinbox.exe` (about 100 MB) and `build\release-notes.md`.
+3. Embeds Dinbox Home if `build\home\DinboxHome.apk` exists (or `-HomeApk <file>`). It's built by
+   `home/build.sh`, which needs the Android SDK; the GitHub workflow builds it on Linux. Without it,
+   Dinbox TV still works, but Android doesn't open Dinbox by itself after it starts.
+4. Builds `build\Dinbox.exe` (about 100 MB) and `build\release-notes.md`.
 
 The version comes from the `VERSION` file, or `-Version 1.0.1` (a suffix like `-beta` is allowed).
 The release notes include that version's section of [CHANGELOG.md](CHANGELOG.md) (`## 1.0.1`, in

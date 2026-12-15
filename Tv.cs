@@ -34,6 +34,8 @@ interface ITvHost {
 class Tv {
  internal const string Name="DinboxReborn",Package="tv.dinboxtv.stb";
  internal const string Activity=Package+"/ru.dienet.wolfy.tv.androidstb.view.SplashActivity";
+ // Dinbox Home (home/ in this repository): Android's home screen here; it opens Dinbox when Android starts.
+ internal const string HomePackage="io.github.tassadaru.dinboxhome",HomeActivity=HomePackage+"/.HomeActivity";
  // Console port; adb uses Port+1. It must stay within 5554-5584: adb finds emulators there by
  // itself, even after its server restarts (other emulators such as Nox or LDPlayer restart it).
  internal const int Port=5582;
@@ -115,9 +117,10 @@ class Tv {
    Log("ABIs: "+abis);
    if(!abis.Contains("arm64-v8a")&&!abis.Contains("armeabi-v7a"))
      throw new TvUnavailable("This Android emulator image can't run ARM apps, and Dinbox Reborn "+BuildInfo.ApkName+" is built for ARM (like every Fire TV and Android TV box).",true);
-   int installed=Installed();
+   int installed=Installed(Package);
    Log("Installed versionCode "+installed+", built-in "+BuildInfo.ApkCode);
    if(installed<BuildInfo.ApkCode)Install();
+   SetUpHome();
    // Lets Dinbox Reborn's own updater install new releases inside the emulator without a detour
    // through Android's settings (it still checks each download's SHA-256).
    Adb(Device+"shell appops set "+Package+" REQUEST_INSTALL_PACKAGES allow");
@@ -270,8 +273,8 @@ class Tv {
    Log("Package manager ready after "+(int)ready.Elapsed.TotalSeconds+" s");
  }
 
- int Installed(){
-   var m=Regex.Match(Adb(Device+"shell dumpsys package "+Package,20),@"versionCode=(\d+)");
+ int Installed(string package){
+   var m=Regex.Match(Adb(Device+"shell dumpsys package "+package,20),@"versionCode=(\d+)");
    int v;
    return m.Success&&int.TryParse(m.Groups[1].Value,out v)?v:0;
  }
@@ -301,6 +304,32 @@ class Tv {
          :"Android didn't accept the Dinbox app and gave no reason. Open Dinbox again; if it keeps happening, report it with startup.log.",false);
      }
    }finally{try{File.Delete(path);}catch(Exception){}}
+ }
+
+ // Installs Dinbox Home and makes it Android's home screen, so Android opens Dinbox by itself every
+ // time it starts, even without Dinbox.exe. Dinbox TV still works without it, so nothing here is fatal.
+ void SetUpHome(){
+   if(BuildInfo.HomeCode<=0||!Embedded.Has("home"))return;
+   try{
+     int installed=Installed(HomePackage);
+     Log("Dinbox Home versionCode "+installed+", built-in "+BuildInfo.HomeCode);
+     if(installed<BuildInfo.HomeCode){
+       Report("Setting Android to open Dinbox when it starts…");
+       string path=Path.Combine(home,"DinboxHome.apk");
+       try{
+         Embedded.Extract("home",path);
+         string result=InstallApk(path,true);
+         // Each build of Dinbox Home has its own signature; it keeps no data, so just reinstall it.
+         if(result.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")||result.Contains("signatures do not match")){
+           Log("uninstall Dinbox Home: "+Adb(Device+"uninstall "+HomePackage,60));
+           result=InstallApk(path,false);
+         }
+         if(!result.Contains("Success")&&!result.Contains("INSTALL_FAILED_VERSION_DOWNGRADE")){Log("Dinbox Home not installed.");return;}
+       }finally{try{File.Delete(path);}catch(Exception){}}
+     }
+     Log("set-home-activity: "+Adb(Device+"shell cmd package set-home-activity "+HomeActivity,20));
+   }catch(OperationCanceledException){throw;}
+   catch(Exception e){Log("Dinbox Home skipped: "+e.Message);}
  }
 
  // adb install, up to three tries: right after a first boot Android may refuse without a reason.

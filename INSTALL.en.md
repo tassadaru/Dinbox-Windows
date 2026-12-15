@@ -88,6 +88,9 @@ The long code it shows must match the **SHA-256** in the release notes.
 
   The mouse works too: a click is a tap. The thin bar next to the window has **Back (◁)**, **Home
   (○)** and volume buttons.
+* **Dinbox opens by itself** whenever Android starts, and comes back when you press **Home (○)**,
+  like on a TV box. If Dinbox closes straight away twice in a row, a dark screen with **Open
+  Dinbox** and **Android settings** appears instead.
 * **To stop:** close the emulator window with **X**.
 * **Next starts** take about a minute: open `Dinbox.exe` again.
 * **Updates:** Dinbox inside Dinbox TV updates itself, as on the TV. When a new `Dinbox.exe`
