@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.7-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.0-beta | 15 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.7-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.2.0-beta / superseded by 0.2.0-beta |
 | 0.1.6-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.7-beta / internal test, included in 0.1.7-beta |
 | 0.1.5-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.6-beta / internal test, included in 0.1.6-beta |
 | 0.1.4-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.5-beta / internal test, included in 0.1.5-beta |
@@ -21,6 +22,54 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.0-beta
+
+**Română**
+
+* **Dinbox pentru Windows e acum o aplicație Windows nouă, fără emulatorul Android.** Deschide același
+  portal Dinbox ca pe TV box, cu același cont, direct într-o fereastră Windows (Microsoft Edge WebView2,
+  inclus în Windows 10 și 11). Pornește în câteva secunde, fără descărcări mari și fără virtualizare.
+* **Dinbox.exe face ce făcea aplicația Android pentru portal:** îi spune portalului ce dispozitiv este,
+  îi păstrează setările, redă canalele, schimbă forma imaginii, pistele audio și subtitrările, și trimite
+  tastele telecomenzii.
+* **Canalele se văd sub meniurile portalului, ca pe TV box.** Majoritatea merg în playerul browserului
+  (HLS și MPEG-TS); cele pe care browserul nu le poate reda (de exemplu MPEG-2) trec singure pe **VLC**,
+  inclus în Dinbox. Imaginea VLC păstrează forma corectă, și la canalele SD 16:9.
+* **Tastatura e telecomanda:** săgeți, Enter, Esc/Backspace pentru Înapoi, Page Up/Down pentru canale,
+  F1–F4 pentru butoanele colorate și altele (vezi ghidul). **F11** comută tot ecranul, **F12** deschide
+  meniul Dinbox (player, reîncărcare, jurnal, despre, ieșire).
+* **Pentru portal, PC-ul este un dispozitiv propriu**, cu un cod creat la prima pornire și păstrat; adresa
+  MAC reală a PC-ului nu este trimisă.
+* **Scoase:** Dinbox TV (aplicația Android în emulator) și Dinbox Live (playerul Xtream Codes). Emulatorul
+  era prea instabil pe multe PC-uri.
+* Fișierul `Dinbox.exe` are acum cam 57 MB (înainte ~110 MB). Jurnalul se numește acum `dinbox.log`.
+* Fiecare versiune este testată automat pe Windows cu `Dinbox.exe` adevărat: HLS, MPEG-TS, MPEG-2 prin
+  VLC, SD 16:9, fereastră video, tastele.
+
+**English**
+
+* **Dinbox for Windows is now a new Windows app, without the Android emulator.** It opens the same Dinbox
+  portal as the TV box, with the same account, straight in a Windows window (Microsoft Edge WebView2, part
+  of Windows 10 and 11). It starts in seconds, with no big downloads and no virtualisation.
+* **Dinbox.exe does what the Android app did for the portal:** tells the portal which device it is, keeps
+  its settings, plays the channels, changes the picture shape, audio and subtitle tracks, and passes on the
+  remote's keys.
+* **Channels play under the portal's menus, as on the TV box.** Most play in the browser's player (HLS and
+  MPEG-TS); those the browser can't play (MPEG-2, for example) move to the built-in **VLC** by themselves.
+  VLC's picture keeps its correct shape, SD 16:9 channels included.
+* **The keyboard is the remote:** arrows, Enter, Esc/Backspace for Back, Page Up/Down for channels, F1–F4
+  for the coloured buttons and more (see the guide). **F11** toggles full screen, **F12** opens the Dinbox
+  menu (player, reload, log, about, exit).
+* **To the portal, the PC is a device of its own**, with a code made on the first start and then kept; the
+  PC's real MAC address isn't sent.
+* **Removed:** Dinbox TV (the Android app in the emulator) and Dinbox Live (the Xtream Codes player). The
+  emulator was too unstable on many PCs.
+* `Dinbox.exe` is now about 57 MB (was ~110 MB). The log is now called `dinbox.log`.
+* Every build is tested automatically on Windows with the real `Dinbox.exe`: HLS, MPEG-TS, MPEG-2 through
+  VLC, SD 16:9, a video window, the keys.
 
 ---
 
