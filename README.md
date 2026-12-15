@@ -114,7 +114,9 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-A tag with a suffix, like `v0.1.0-beta`, is published as a **pre-release**.
+Or on GitHub: **Releases → Draft a new release**, type a new tag such as `v0.1.0-beta`, target
+`main`, and publish. The workflow then builds `Dinbox.exe` and adds it, with the notes, to that
+release. A tag with a suffix, like `v0.1.0-beta`, is published as a **pre-release**.
 
 The release gets `Dinbox.exe` and notes that link the Dinbox Reborn release inside it. To build in
 a specific Dinbox Reborn release, run the workflow by hand (**Actions → Build → Run workflow**) and
