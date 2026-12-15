@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.6-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.7-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.6-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.7-beta / internal test, included in 0.1.7-beta |
 | 0.1.5-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.6-beta / internal test, included in 0.1.6-beta |
 | 0.1.4-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.5-beta / internal test, included in 0.1.5-beta |
 | 0.1.3-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.4-beta / internal test, included in 0.1.4-beta |
@@ -22,6 +23,22 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 [English](INSTALL.en.md)
 
 ---
+
+## 0.1.7-beta
+
+**Română**
+
+* **Repară pornirea emulatorului după o încercare anterioară.** Un program ajutător al emulatorului
+  (`netsimd`) rămânea pornit după închidere și ținea ocupat `emulator.log`, așa că emulatorul nu mai
+  pornea deloc (*„The Android emulator stopped (exit code 1)”*). Acum Dinbox oprește programele
+  rămase din emulatorul lui și scrie, la nevoie, într-un fișier de jurnal nou.
+
+**English**
+
+* **Fixes starting the emulator after an earlier attempt.** An emulator helper (`netsimd`) kept
+  running after the emulator closed and held `emulator.log` open, so the emulator didn't start at
+  all (*"The Android emulator stopped (exit code 1)"*). Dinbox now stops programs left over from its
+  emulator and, if needed, writes to a new log file.
 
 ## 0.1.6-beta
 

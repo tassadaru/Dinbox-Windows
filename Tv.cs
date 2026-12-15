@@ -51,7 +51,7 @@ class Tv {
  internal static readonly string Root=Ascii(Program.DataDir)?Program.DataDir:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DinboxWindows");
  static readonly string home=Path.Combine(Root,"avd");
  internal static readonly string LogFile=Path.Combine(Program.DataDir,"startup.log");
- static readonly string EmulatorLog=Path.Combine(Program.DataDir,"emulator.log");
+ string emulatorLog=Path.Combine(Program.DataDir,"emulator.log");
  int port=DefaultPort,adbPort=DefaultAdbPort;
  static bool adbProcessesLogged;
  string serial="emulator-"+DefaultPort;   // becomes 127.0.0.1:<port+1> after a direct adb connect
@@ -309,23 +309,56 @@ class Tv {
  }
 
  // The emulator's own messages go to emulator.log (through cmd, so nothing breaks when Dinbox.exe exits).
- static void LogEmulatorOutput(){
+ void LogEmulatorOutput(){
    try{
-     using(var f=new FileStream(EmulatorLog,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+     using(var f=new FileStream(emulatorLog,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
      using(var r=new StreamReader(f)){
        var lines=r.ReadToEnd().Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
        var tail=lines.Skip(Math.Max(0,lines.Length-40));
-       Log("emulator.log, last "+Math.Min(40,lines.Length)+" lines:"+Environment.NewLine+"    "+string.Join(Environment.NewLine+"    ",tail));
+       Log(Path.GetFileName(emulatorLog)+", last "+Math.Min(40,lines.Length)+" lines:"+Environment.NewLine+"    "+string.Join(Environment.NewLine+"    ",tail));
      }
-   }catch(Exception e){Log("emulator.log unreadable: "+e.Message);}
+   }catch(Exception e){Log(Path.GetFileName(emulatorLog)+" unreadable: "+e.Message);}
+ }
+
+ // A log file Windows lets us write: emulator.log, or a dated one while an old emulator helper
+ // (netsimd keeps running after the emulator) still holds emulator.log open.
+ static string NewEmulatorLog(){
+   string path=Path.Combine(Program.DataDir,"emulator.log");
+   try{using(new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.ReadWrite))return path;}
+   catch(IOException){}
+   catch(UnauthorizedAccessException){}
+   try{
+     foreach(var old in Directory.GetFiles(Program.DataDir,"emulator-*.log").OrderByDescending(f=>f).Skip(3))
+       try{File.Delete(old);}catch(Exception){}
+   }catch(Exception){}
+   return Path.Combine(Program.DataDir,"emulator-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".log");
+ }
+
+ // Stops programs still running from Dinbox's own emulator folder (netsimd and the like stay behind
+ // after the emulator closes). Never touches an Android Studio SDK that Dinbox merely borrows.
+ void KillLeftovers(){
+   if(sdk==null||!string.Equals(sdk,Sdk.Private,StringComparison.OrdinalIgnoreCase))return;
+   string dir=Path.Combine(sdk,"emulator").ToLowerInvariant()+"\\";
+   try{
+     using(var search=new ManagementObjectSearcher("SELECT ProcessId, ExecutablePath FROM Win32_Process"))
+       foreach(ManagementObject o in search.Get())
+         using(o){
+           string path=Convert.ToString(o["ExecutablePath"]).ToLowerInvariant();
+           if(!path.StartsWith(dir))continue;
+           Log("Stopping leftover "+Path.GetFileName(path)+" ("+o["ProcessId"]+")");
+           try{using(var p=Process.GetProcessById(Convert.ToInt32(o["ProcessId"])))p.Kill();}catch(Exception){}
+         }
+   }catch(Exception e){Log("Leftover check failed: "+e.Message);}
  }
 
  void StartEmulator(){
    Report("Starting Android. The first start takes a few minutes.");
+   KillLeftovers();
+   emulatorLog=NewEmulatorLog();
    string args="-avd "+Name+" -ports "+port+","+(port+1)+" -no-snapshot -no-boot-anim -no-metrics"+(headless?" -no-window -no-audio":"");
    Log("emulator "+args);
    string shell=Environment.GetEnvironmentVariable("ComSpec")??"cmd.exe";
-   var info=new ProcessStartInfo(shell,"/d /s /c \"\""+emulator+"\" "+args+" > \""+EmulatorLog+"\" 2>&1\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=sdk};
+   var info=new ProcessStartInfo(shell,"/d /s /c \"\""+emulator+"\" "+args+" > \""+emulatorLog+"\" 2>&1\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=sdk};
    foreach(var v in env)info.EnvironmentVariables[v.Key]=v.Value;
    child=Process.Start(info);
  }
@@ -558,6 +591,7 @@ class Tv {
      if(id>0)try{using(var p=Process.GetProcessById(id))p.Kill();}catch(Exception){}
    Kill(child);
    child=null;
+   KillLeftovers();
  }
 
  [StructLayout(LayoutKind.Sequential)] struct Bounds {public int left,top,right,bottom;}
