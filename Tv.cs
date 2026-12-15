@@ -6,6 +6,7 @@ using System.Linq;
 using System.Management;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -38,12 +39,11 @@ class Tv {
  internal const string Activity=Package+"/ru.dienet.wolfy.tv.androidstb.view.SplashActivity";
  // Dinbox Home (home/ in this repository): Android's home screen here; it opens Dinbox when Android starts.
  internal const string HomePackage="io.github.tassadaru.dinboxhome",HomeActivity=HomePackage+"/.HomeActivity";
- // Console port; adb uses port+1. It stays within 5554-5584, where adb finds emulators by itself,
- // and is chosen at each start among ports Windows lets us use: with Hyper-V / Windows Hypervisor
- // Platform on, Windows reserves blocks of ports, and an emulator on a reserved port can't be reached.
- internal const int DefaultPort=5582;
- // Dinbox's own adb server port, so other tools' adb servers (Nox, LDPlayer, ...) can't take it over.
- const string AdbServerPort="5041";
+ // The emulator's console port (its adb port is the next one) and Dinbox's own adb server port sit
+ // above 35000, away from the ports old adb copies and other emulators use (5037, 5554-5585).
+ // Each start picks ports Windows lets us open; Dinbox connects to the emulator directly.
+ internal const int DefaultPort=35582;
+ const int DefaultAdbPort=37041;
  internal const string Target="android-35";
  internal const string ImageId="system-images;android-35;google_apis_playstore;x86_64";
  internal const string ImageDir=@"system-images\android-35\google_apis_playstore\x86_64";
@@ -52,7 +52,8 @@ class Tv {
  static readonly string home=Path.Combine(Root,"avd");
  internal static readonly string LogFile=Path.Combine(Program.DataDir,"startup.log");
  static readonly string EmulatorLog=Path.Combine(Program.DataDir,"emulator.log");
- int port=DefaultPort;
+ int port=DefaultPort,adbPort=DefaultAdbPort;
+ static bool adbProcessesLogged;
  string serial="emulator-"+DefaultPort;   // becomes 127.0.0.1:<port+1> after a direct adb connect
  string Device{get{return "-s "+serial+" ";}}
 
@@ -99,7 +100,15 @@ class Tv {
  static string Collect(Task<string> t){try{return t.Wait(3000)?t.Result:"";}catch(Exception){return "";}}
  static void Kill(Process p){try{if(!p.HasExited)p.Kill();}catch(Exception){}}
  string Shell(string file,string args,int seconds,CancellationToken stop){int code;return Exec(file,args,seconds,env,stop,out code);}
- string Adb(string args,int seconds=10){return Shell(adb,args,seconds,token);}
+ string Adb(string args,int seconds=10){
+   string answer=Shell(adb,args,seconds,token);
+   if(answer.Contains("doesn't match this client")&&!adbProcessesLogged){
+     adbProcessesLogged=true;
+     Log("Another adb took over Dinbox's adb port "+adbPort+":");
+     LogAdbProcesses();
+   }
+   return answer;
+ }
 
  internal void Launch(){
    Directory.CreateDirectory(Root);
@@ -109,8 +118,9 @@ class Tv {
    sdk=Sdk.Find()??SetUp();
    adb=Path.Combine(sdk,@"platform-tools\adb.exe");
    emulator=Path.Combine(sdk,@"emulator\emulator.exe");
+   adbPort=ChooseAdbPort();
    env=Variables();
-   Log("Android SDK: "+sdk);
+   Log("Android SDK: "+sdk+" | adb server port "+adbPort);
    token.ThrowIfCancellationRequested();
    CheckAcceleration();
    PrepareDevice();
@@ -152,7 +162,7 @@ class Tv {
    vars["ANDROID_AVD_HOME"]=home;
    vars["ANDROID_HOME"]=sdk;
    vars["ANDROID_SDK_ROOT"]=sdk;
-   vars["ANDROID_ADB_SERVER_PORT"]=AdbServerPort;
+   vars["ANDROID_ADB_SERVER_PORT"]=adbPort.ToString();
    if(Root!=Program.DataDir){
      string user=Path.Combine(Root,"android-home"),temp=Path.Combine(Root,"tmp");
      Directory.CreateDirectory(user);Directory.CreateDirectory(temp);
@@ -252,18 +262,26 @@ class Tv {
  // Re-uses the port of an emulator that is already running, otherwise the first free pair.
  void ChoosePort(){
    int saved;
-   bool known=int.TryParse(Program.Setting("tvport"),out saved)&&saved>=5554&&saved<=5584&&saved%2==0;
+   bool known=int.TryParse(Program.Setting("tvport"),out saved)&&saved>=35000&&saved<=39998&&saved%2==0;
    bool running=EmulatorRunning();
+   if(running&&!known){
+     // Left over from an older Dinbox on the old ports: stop it, a fresh start uses the new ones.
+     Log("Stopping Dinbox's emulator from an earlier version.");
+     foreach(int id in EmulatorProcesses())
+       if(id>0)try{using(var p=Process.GetProcessById(id))p.Kill();}catch(Exception){}
+     Thread.Sleep(3000);
+     running=false;
+   }
    if(known&&running)port=saved;
    else{
      var candidates=new List<int>();
      if(known)candidates.Add(saved);
      if(!candidates.Contains(DefaultPort))candidates.Add(DefaultPort);
-     for(int p=5584;p>=5554;p-=2)if(!candidates.Contains(p))candidates.Add(p);
+     for(int p=DefaultPort+2;p<=35998;p+=2)candidates.Add(p);
      port=candidates.FirstOrDefault(candidate=>Free(candidate)&&Free(candidate+1));
      if(port==0){
        port=DefaultPort;
-       Log("No usable emulator port between 5554 and 5585; trying "+port+" anyway.");
+       Log("No usable emulator port between 35582 and 35999; trying "+port+" anyway.");
      }
    }
    try{
@@ -291,7 +309,7 @@ class Tv {
 
  void StartEmulator(){
    Report("Starting Android. The first start takes a few minutes.");
-   string args="-avd "+Name+" -port "+port+" -no-snapshot -no-boot-anim -no-metrics"+(headless?" -no-window -no-audio":"");
+   string args="-avd "+Name+" -ports "+port+","+(port+1)+" -no-snapshot -no-boot-anim -no-metrics"+(headless?" -no-window -no-audio":"");
    Log("emulator "+args);
    string shell=Environment.GetEnvironmentVariable("ComSpec")??"cmd.exe";
    var info=new ProcessStartInfo(shell,"/d /s /c \"\""+emulator+"\" "+args+" > \""+EmulatorLog+"\" 2>&1\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=sdk};
@@ -408,12 +426,80 @@ class Tv {
    catch(Exception e){Log("Dinbox Home skipped: "+e.Message);}
  }
 
+ // Dinbox's own adb server version, from "Android Debug Bridge version 1.0.41" (41).
+ int ClientVersion(){
+   int code;
+   var m=Regex.Match(Exec(adb,"version",30,null,token,out code),@"version 1\.0\.(\d+)");
+   int v;
+   return m.Success&&int.TryParse(m.Groups[1].Value,out v)?v:-1;
+ }
+
+ // Asks whatever listens on this port for its adb version ("host:version"), without disturbing it.
+ static int AdbServerVersion(int p){
+   try{
+     using(var client=new TcpClient()){
+       if(!client.ConnectAsync(IPAddress.Loopback,p).Wait(2000))return -1;
+       var stream=client.GetStream();
+       stream.ReadTimeout=2000;
+       var request=Encoding.ASCII.GetBytes("000chost:version");
+       stream.Write(request,0,request.Length);
+       var buffer=new byte[12];
+       int n=0,r;
+       while(n<12&&(r=stream.Read(buffer,n,12-n))>0)n+=r;
+       string text=Encoding.ASCII.GetString(buffer,0,n);
+       return n==12&&text.StartsWith("OKAY")?Convert.ToInt32(text.Substring(8,4),16):-1;
+     }
+   }catch(Exception){return -1;}
+ }
+
+ // A free port, or one where Dinbox's own adb server (same version) already runs.
+ int ChooseAdbPort(){
+   int mine=ClientVersion(),saved;
+   var candidates=new List<int>();
+   if(int.TryParse(Program.Setting("adbport"),out saved)&&saved>=35000&&saved<=39999)candidates.Add(saved);
+   if(!candidates.Contains(DefaultAdbPort))candidates.Add(DefaultAdbPort);
+   for(int p=DefaultAdbPort+2;p<=37999;p+=2)candidates.Add(p);
+   foreach(int p in candidates){
+     if(Free(p)){Program.Save("adbport",p.ToString());return p;}
+     int theirs=AdbServerVersion(p);
+     if(theirs==mine&&mine>0){Program.Save("adbport",p.ToString());return p;}
+     Log("Port "+p+" is in use"+(theirs>0?" by another adb (version "+theirs+")":"")+"; trying another.");
+   }
+   return DefaultAdbPort;
+ }
+
+ // Makes sure adb still has the emulator (another adb may have restarted adb's server meanwhile).
+ void EnsureConnected(){
+   string devices=Adb("devices",30);
+   if(devices.Contains(serial+"\tdevice"))return;
+   string direct="127.0.0.1:"+(port+1);
+   string answer=Adb("connect "+direct,30);
+   Log("adb devices: "+devices.Replace("\r","").Replace("\n"," | ")+" -> connect "+direct+": "+answer);
+   if(answer.Contains("connected to"))serial=direct;
+ }
+
+ // Every running adb-like program, with the program that started it: shows who fights over adb.
+ static void LogAdbProcesses(){
+   try{
+     using(var search=new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, ExecutablePath FROM Win32_Process WHERE Name LIKE '%adb%'"))
+       foreach(ManagementObject o in search.Get())
+         using(o){
+           string parent="?";
+           try{
+             using(var p=Process.GetProcessById(Convert.ToInt32(o["ParentProcessId"])))parent=p.ProcessName;
+           }catch(Exception){}
+           Log("  adb process "+o["ProcessId"]+": "+Convert.ToString(o["ExecutablePath"]??o["Name"])+" (started by "+parent+")");
+         }
+   }catch(Exception e){Log("  adb process list unavailable: "+e.Message);}
+ }
+
  // adb install, up to three tries: right after a first boot Android may refuse without a reason.
  // Later tries copy the APK to the device first (--no-streaming), which also gives clearer errors.
  string InstallApk(string path,bool replace){
    string result="";
    for(int attempt=1;attempt<=3;attempt++){
      token.ThrowIfCancellationRequested();
+     if(attempt>1)EnsureConnected();
      result=Adb(Device+"install "+(replace?"-r ":"")+(attempt>1?"--no-streaming ":"")+"\""+path+"\"",240);
      Log("install (try "+attempt+"): "+result);
      if(result.Contains("Success")||Regex.IsMatch(result,"INSTALL_FAILED_|INSTALL_PARSE_FAILED_|signatures do not match"))break;

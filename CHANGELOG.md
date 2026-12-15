@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.4-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.5-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.4-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.5-beta / internal test, included in 0.1.5-beta |
 | 0.1.3-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.4-beta / internal test, included in 0.1.4-beta |
 | 0.1.2-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.3-beta / internal test, included in 0.1.3-beta |
 | 0.1.1-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, înlocuită de 0.1.2-beta / internal test, superseded by 0.1.2-beta |
@@ -20,6 +21,27 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 [English](INSTALL.en.md)
 
 ---
+
+## 0.1.5-beta
+
+**Română**
+
+* **Dinbox nu mai poate fi încurcat de alte programe Android.** Pe un PC real, un alt program
+  (cu un `adb` vechi, versiunea 32, cum au programele de telefon și alte emulatoare) oprea
+  legătura lui Dinbox cu emulatorul chiar în timpul instalării. Acum Dinbox și emulatorul lui
+  folosesc porturi peste 35000, departe de cele folosite de acele programe, iar Dinbox verifică
+  înainte ce program ascultă pe port.
+* Înainte de fiecare nouă încercare de instalare, Dinbox se reconectează la emulator.
+* Dacă un alt `adb` intervine totuși, `startup.log` arată ce program este și cine l-a pornit.
+
+**English**
+
+* **Other Android programs can no longer disturb Dinbox.** On a real PC, another program (with an
+  old `adb`, version 32, as phone tools and other emulators have) broke Dinbox's connection to the
+  emulator in the middle of installing. Dinbox and its emulator now use ports above 35000, away from
+  those programs' ports, and Dinbox checks what listens on a port before using it.
+* Before every new install try, Dinbox reconnects to the emulator.
+* If another `adb` still interferes, `startup.log` names the program and what started it.
 
 ## 0.1.4-beta
 
