@@ -1,5 +1,7 @@
 # Dinbox for Windows
 
+**Install and troubleshooting / Instalare și probleme:** [Română](INSTALL.md) · [English](INSTALL.en.md)
+
 One file, `Dinbox.exe`, for watching Dinbox on a Windows PC. It contains:
 
 * **Dinbox TV:** [Dinbox Reborn](https://github.com/tassadaru/Dinbox-Reborn), the patched Dinbox
@@ -19,7 +21,8 @@ author's permission.
 
 ## Download
 
-Open **Releases** and download `Dinbox.exe`. Each release says which Dinbox Reborn version is inside.
+Open **Releases** and download `Dinbox.exe`; the step-by-step guide is in [Romanian](INSTALL.md) and
+[English](INSTALL.en.md). Each release says which Dinbox Reborn version is inside.
 Releases marked **Pre-release** (like 0.1.0-beta) are for testing: Dinbox Live is tested
 automatically on every build, Dinbox TV still needs testing on real PCs. If something doesn't work,
 open an issue and attach `%LOCALAPPDATA%\DinboxWindows\startup.log`.
