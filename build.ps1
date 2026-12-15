@@ -241,6 +241,22 @@ $size = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB)
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash
 $rebornLink = if ($rebornTagUsed -eq 'local') { "Dinbox Reborn $apkName (local APK)" } else { "[Dinbox Reborn $apkName](https://github.com/$RebornRepo/releases/tag/$rebornTagUsed)" }
 $repoUrl = if ($env:GITHUB_REPOSITORY) { "https://github.com/$env:GITHUB_REPOSITORY" } else { 'https://github.com/tassadaru/Dinbox-Windows' }
+# This version's section of CHANGELOG.md ("## <version>" up to the next "## ") goes into the notes.
+$changes = @()
+$changelog = Join-Path $PSScriptRoot 'CHANGELOG.md'
+if (Test-Path -LiteralPath $changelog) {
+    $inside = $false
+    foreach ($line in [IO.File]::ReadAllLines($changelog, [Text.Encoding]::UTF8)) {
+        if ($line -match '^## ') {
+            if ($inside) { break }
+            $inside = ($line.Trim() -eq "## $Version")
+            continue
+        }
+        if ($inside) { $changes += $line }
+    }
+}
+$changesText = ($changes -join "`r`n").Trim()
+if (-not $changesText) { Write-Warning "CHANGELOG.md has no '## $Version' section." }
 $vlcLine = if ($NoVlc) { 'VLC: uses the installed VLC 3 (64-bit)' } else { "VLC $VlcVersion (built in)" }
 Set-Content -LiteralPath (Join-Path $out 'release-notes.md') -Encoding UTF8 -Value @(
     "**Dinbox for Windows $Version**",
@@ -248,6 +264,9 @@ Set-Content -LiteralPath (Join-Path $out 'release-notes.md') -Encoding UTF8 -Val
     "**How to install and fix problems / Cum instalezi și rezolvi problemele:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
     '',
     $(if ($prerelease) { "This is a test release. If something doesn't work, [open an issue]($repoUrl/issues) and attach ``%LOCALAPPDATA%\DinboxWindows\startup.log``.`n" } else { '' }),
+    $(if ($changesText) { "### Ce e nou / What's new`r`n`r`n$changesText`r`n`r`nAll versions / Toate versiunile: [CHANGELOG.md]($repoUrl/blob/main/CHANGELOG.md)`r`n" } else { '' }),
+    "### Ce conține / What's inside",
+    '',
     "* Dinbox TV: $rebornLink (versionCode $apkCode) in Google's Android Emulator, downloaded from Google on first use",
     "* Dinbox Live: the native Xtream Codes player, $vlcLine; opens by itself when Dinbox TV can't run",
     '',
