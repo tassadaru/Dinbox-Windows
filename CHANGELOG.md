@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.5-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.6-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.5-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.6-beta / internal test, included in 0.1.6-beta |
 | 0.1.4-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.5-beta / internal test, included in 0.1.5-beta |
 | 0.1.3-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.4-beta / internal test, included in 0.1.4-beta |
 | 0.1.2-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.3-beta / internal test, included in 0.1.3-beta |
@@ -21,6 +22,29 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 [English](INSTALL.en.md)
 
 ---
+
+## 0.1.6-beta
+
+**Română**
+
+* **Repară cauza găsită pe un PC real:** emulatorul pornea `adb` după nume, iar Windows găsea întâi
+  un `adb` vechi instalat separat (`C:\adb\adb.exe`), care prelua legătura lui Dinbox. Acum tot ce
+  pornește Dinbox folosește `adb`-ul lui Dinbox.
+* **Repară un mesaj greșit:** când legătura cu Androidul se pierdea, Dinbox spunea că emulatorul
+  *nu poate rula aplicații ARM* și trecea definitiv la Dinbox Live. Acum se reconectează și întreabă
+  din nou.
+* Când Dinbox trece la Dinbox Live pentru că Dinbox TV nu poate rula, ține minte asta doar până la
+  următoarea versiune, care încearcă din nou Dinbox TV.
+
+**English**
+
+* **Fixes the cause found on a real PC:** the emulator ran `adb` by name, and Windows found a
+  separately installed old `adb` (`C:\adb\adb.exe`) first, which took over Dinbox's connection.
+  Everything Dinbox starts now uses Dinbox's own `adb`.
+* **Fixes a wrong message:** when the connection to Android dropped, Dinbox said the emulator
+  *can't run ARM apps* and switched to Dinbox Live for good. It now reconnects and asks again.
+* When Dinbox switches to Dinbox Live because Dinbox TV can't run, it remembers that only until the
+  next version, which tries Dinbox TV again.
 
 ## 0.1.5-beta
 

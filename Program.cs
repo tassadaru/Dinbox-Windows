@@ -58,7 +58,13 @@ static class Program {
    if(first=="--live")return Live(new string[0],null);
    if(first=="--xtream"||first.StartsWith("--test"))return Live(args,null);
    if(first=="--tv")Save("mode",null);
-   else if(Setting("mode")=="live")return Live(new string[0],null);
+   else if(Setting("mode")=="live"){
+     // Remembered for this version only (or for good, "*", when the user declined Dinbox TV):
+     // a new version tries Dinbox TV again.
+     string version=Setting("modeversion");
+     if(version=="*"||version==BuildInfo.AppVersion)return Live(new string[0],null);
+     Save("mode",null);
+   }
    return TvFirst();
  }
 
@@ -153,7 +159,10 @@ class Splash : Form,ITvHost {
    }catch(OperationCanceledException){
    }catch(TvUnavailable e){
      Tv.Log("Dinbox TV unavailable: "+e.Message);
-     if(e.Permanent)Program.Save("mode","live");
+     if(e.Permanent){
+       Program.Save("mode","live");
+       Program.Save("modeversion",e is TvDeclined?"*":BuildInfo.AppVersion);
+     }
      if(!(e is TvDeclined))message=e.Message;
      Note=e is TvDeclined?"Dinbox TV isn't set up. More options → Try Dinbox TV sets it up.":"Dinbox TV couldn't start, so Dinbox Live opened.";
    }catch(Exception e){

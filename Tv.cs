@@ -136,8 +136,18 @@ class Tv {
      if(name!=Name)throw new TvUnavailable("Port "+port+" is already used by another Android emulator ("+name+"). Close it and open Dinbox again.",false);
    }
    Adb(Device+"shell wm dismiss-keyguard");
-   string abis=Adb(Device+"shell getprop ro.product.cpu.abilist");
+   // An empty or error answer means adb lost Android, not that the processor is wrong: ask again.
+   string abis="";
+   for(int i=0;i<4;i++){
+     EnsureConnected();
+     abis=Adb(Device+"shell getprop ro.product.cpu.abilist");
+     if(Regex.IsMatch(abis,@"^[a-z0-9_,-]+$")&&abis.Contains("x86"))break;
+     Log("No processor answer from Android yet: "+abis);
+     Thread.Sleep(3000);
+   }
    Log("ABIs: "+abis);
+   if(!abis.Contains("x86"))
+     throw new TvUnavailable("Dinbox lost its connection to Android while it was starting. Open Dinbox again.",false);
    if(!abis.Contains("arm64-v8a")&&!abis.Contains("armeabi-v7a"))
      throw new TvUnavailable("This Android emulator image can't run ARM apps, and Dinbox Reborn "+BuildInfo.ApkName+" is built for ARM (like every Fire TV and Android TV box).",true);
    int installed=Installed(Package);
@@ -163,6 +173,9 @@ class Tv {
    vars["ANDROID_HOME"]=sdk;
    vars["ANDROID_SDK_ROOT"]=sdk;
    vars["ANDROID_ADB_SERVER_PORT"]=adbPort.ToString();
+   // The emulator also runs "adb" by name: make that find Dinbox's adb, not another one on the PATH
+   // (an old C:\adb\adb.exe took over Dinbox's adb server this way on a real PC).
+   vars["PATH"]=Path.Combine(sdk,"platform-tools")+";"+Path.Combine(sdk,"emulator")+";"+(Environment.GetEnvironmentVariable("PATH")??"");
    if(Root!=Program.DataDir){
      string user=Path.Combine(Root,"android-home"),temp=Path.Combine(Root,"tmp");
      Directory.CreateDirectory(user);Directory.CreateDirectory(temp);
@@ -481,14 +494,15 @@ class Tv {
  // Every running adb-like program, with the program that started it: shows who fights over adb.
  static void LogAdbProcesses(){
    try{
-     using(var search=new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, ExecutablePath FROM Win32_Process WHERE Name LIKE '%adb%'"))
+     using(var search=new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine FROM Win32_Process WHERE Name LIKE '%adb%'"))
        foreach(ManagementObject o in search.Get())
          using(o){
            string parent="?";
            try{
-             using(var p=Process.GetProcessById(Convert.ToInt32(o["ParentProcessId"])))parent=p.ProcessName;
+             using(var q=new ManagementObjectSearcher("SELECT Name, CommandLine FROM Win32_Process WHERE ProcessId = "+Convert.ToInt32(o["ParentProcessId"])))
+               foreach(ManagementObject p in q.Get())using(p)parent=Convert.ToString(p["CommandLine"]??p["Name"]);
            }catch(Exception){}
-           Log("  adb process "+o["ProcessId"]+": "+Convert.ToString(o["ExecutablePath"]??o["Name"])+" (started by "+parent+")");
+           Log("  adb process "+o["ProcessId"]+": "+Convert.ToString(o["CommandLine"]??o["ExecutablePath"]??o["Name"])+" | started by: "+parent);
          }
    }catch(Exception e){Log("  adb process list unavailable: "+e.Message);}
  }
