@@ -20,6 +20,9 @@ author's permission.
 ## Download
 
 Open **Releases** and download `Dinbox.exe`. Each release says which Dinbox Reborn version is inside.
+Releases marked **Pre-release** (like 0.1.0-beta) are for testing: Dinbox Live is tested
+automatically on every build, Dinbox TV still needs testing on real PCs. If something doesn't work,
+open an issue and attach `%LOCALAPPDATA%\DinboxWindows\startup.log`.
 The file is unsigned, so Windows may say *"Windows protected your PC"*: press **More info**, then
 **Run anyway**.
 
@@ -99,7 +102,7 @@ compiler that comes with Windows, and:
    builds a smaller exe that uses an installed VLC 3 instead.
 3. Builds `build\Dinbox.exe` (about 100 MB) and `build\release-notes.md`.
 
-The version comes from the `VERSION` file, or `-Version 1.0.1`.
+The version comes from the `VERSION` file, or `-Version 1.0.1` (a suffix like `-beta` is allowed).
 
 ### Releases on GitHub
 
@@ -110,6 +113,8 @@ downloadable artifact. To publish a release, push a tag:
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+A tag with a suffix, like `v0.1.0-beta`, is published as a **pre-release**.
 
 The release gets `Dinbox.exe` and notes that link the Dinbox Reborn release inside it. To build in
 a specific Dinbox Reborn release, run the workflow by hand (**Actions → Build → Run workflow**) and

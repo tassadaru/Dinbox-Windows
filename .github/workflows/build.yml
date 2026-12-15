@@ -1,6 +1,6 @@
 # Builds Dinbox.exe on Windows with the C# compiler that comes with Windows.
 # Every push: build + Dinbox Live tests, Dinbox.exe as a downloadable artifact.
-# A tag like v1.0.0: also publishes a GitHub release with Dinbox.exe attached.
+# A tag like v1.0.0 (or v0.1.0-beta, published as a pre-release): also publishes a GitHub release with Dinbox.exe.
 name: Build
 
 on:
@@ -34,6 +34,7 @@ jobs:
           .\build.ps1 -Version $version -RebornTag $env:REBORN_TAG
 
       - name: Test Dinbox Live
+        id: test
         continue-on-error: true
         shell: powershell
         run: |
@@ -41,7 +42,7 @@ jobs:
           $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
           python test.py
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: Dinbox-exe
           path: |
@@ -49,9 +50,11 @@ jobs:
             build/release-notes.md
 
       - name: Publish release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && steps.test.outcome == 'success'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME build/Dinbox.exe --title "Dinbox for Windows $env:GITHUB_REF_NAME" --notes-file build/release-notes.md
+          $extra = @()
+          if ($env:GITHUB_REF_NAME.Contains('-')) { $extra += '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME build/Dinbox.exe --title "Dinbox for Windows $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file build/release-notes.md @extra

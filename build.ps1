@@ -46,7 +46,9 @@ if (-not (Test-Path -LiteralPath $csc)) { throw "C# compiler not found: $csc (ne
 $out = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -TotalCount 1).Trim() }
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.0.0 (got '$Version')." }
+if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Version must look like 1.0.0 or 0.1.0-beta (got '$Version')." }
+$numericVersion = $Version -replace '-.*$', ''   # Windows file versions are numbers only
+$prerelease = $Version.Contains('-')
 
 # ---- 1. Dinbox Reborn APK ----
 $RebornRepo = 'tassadaru/Dinbox-Reborn'
@@ -204,8 +206,8 @@ using System.Reflection;
 [assembly: AssemblyTitle("Dinbox for Windows")]
 [assembly: AssemblyProduct("Dinbox for Windows")]
 [assembly: AssemblyDescription("Dinbox TV (Dinbox Reborn in the Android emulator), with Dinbox Live as the fallback")]
-[assembly: AssemblyVersion("$Version.0")]
-[assembly: AssemblyFileVersion("$Version.0")]
+[assembly: AssemblyVersion("$numericVersion.0")]
+[assembly: AssemblyFileVersion("$numericVersion.0")]
 [assembly: AssemblyInformationalVersion("$Version (Dinbox Reborn $apkName, VLC $VlcVersion)")]
 static class BuildInfo {
  internal const string AppVersion="$Version";
@@ -236,6 +238,7 @@ $vlcLine = if ($NoVlc) { 'VLC: uses the installed VLC 3 (64-bit)' } else { "VLC 
 Set-Content -LiteralPath (Join-Path $out 'release-notes.md') -Encoding UTF8 -Value @(
     "**Dinbox for Windows $Version**",
     '',
+    $(if ($prerelease) { "This is a test release. If something doesn't work, open an issue and attach ``%LOCALAPPDATA%\DinboxWindows\startup.log``.`n" } else { '' }),
     "* Dinbox TV: $rebornLink (versionCode $apkCode) in Google's Android Emulator, downloaded from Google on first use",
     "* Dinbox Live: the native Xtream Codes player, $vlcLine; opens by itself when Dinbox TV can't run",
     '',
