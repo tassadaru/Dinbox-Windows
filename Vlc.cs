@@ -66,6 +66,7 @@ sealed class Vlc : IDisposable {
  readonly int maxW,maxH;
  IntPtr media,scratch;
  int scratchBytes,formatId,nextSlot,gen,loadTick,startTick,volume,ticks,tracksReported,posting;
+ double shape;
  long pendingFrame;
  Frames current;
  bool active,started,ended,volumeSet;
@@ -119,6 +120,7 @@ sealed class Vlc : IDisposable {
    started=ended=volumeSet=false;
    firstFrame=false;
    ticks=tracksReported=0;
+   shape=0;
    media=libvlc_media_new_location(instance,Utf8(url));
    if(media==IntPtr.Zero){Event("error","msg","VLC can't open this address");return;}
    foreach(var o in new[]{":network-caching=1500",":http-reconnect",":http-user-agent="+userAgent})
@@ -162,6 +164,7 @@ sealed class Vlc : IDisposable {
    long length=Math.Max(0,libvlc_media_player_get_length(player));
    int age=Environment.TickCount-loadTick;
    if(!volumeSet&&state==Playing){libvlc_audio_set_volume(player,volume);volumeSet=true;}   // VLC 3 forgets it until audio starts
+   if(shape==0||ticks%8==0)ReportShape();
    if(!started){
      if(firstFrame||(state==Playing&&age>4000)){   // a picture, or sound only (radio)
        started=true;
@@ -177,6 +180,18 @@ sealed class Vlc : IDisposable {
    if(++ticks%2==0)Event("pos","ms",Math.Max(0,libvlc_media_player_get_time(player)),"len",length);
    int since=Environment.TickCount-startTick;
    if((tracksReported==0&&since>1500)||(tracksReported==1&&since>6000)){tracksReported++;ReportTracks();}
+ }
+
+ void ReportShape(){
+   uint w,h;
+   double sar;
+   try{if(!TrackShape(out w,out h,out sar))return;}catch(Exception){return;}
+   if(sar<0.25||sar>4)sar=1;
+   double dar=w*sar/h;
+   if(shape>0&&Math.Abs(dar/shape-1)<0.01)return;
+   shape=dar;
+   Log("VLC: video "+w+"x"+h+", pixel shape "+sar.ToString("0.###",CultureInfo.InvariantCulture)+", shown at "+dar.ToString("0.###",CultureInfo.InvariantCulture)+":1");
+   Event("shape","dar",dar);
  }
 
  static string Reason(){string m=Utf8(libvlc_errmsg());return string.IsNullOrEmpty(m)?"":" ("+m+")";}
@@ -206,8 +221,9 @@ sealed class Vlc : IDisposable {
 
  // ---- picture callbacks (VLC's threads)
 
- // The video's visible size and sample aspect ratio from VLC's track list: the size VLC passes to OnFormat can
- // include the decoder's padding (1280x736 for 1280x720 H.264), which would squash the picture.
+ // The video's visible size and sample aspect ratio from VLC's track list (known shortly after the first picture).
+ // VLC's picture buffer can include the decoder's padding (1280x736 for 1280x720 H.264) and SD channels have
+ // non-square pixels (720x576 shown as 16:9), so the page draws the canvas with this shape.
  bool TrackShape(out uint width,out uint height,out double sar){
    width=height=0;
    sar=1;
@@ -231,13 +247,8 @@ sealed class Vlc : IDisposable {
 
  uint OnFormat(ref IntPtr opaque,IntPtr chroma,ref uint width,ref uint height,IntPtr pitches,IntPtr lines){
    try{
-     uint inW=width,inH=height,w=width,h=height,tw=0,th=0;
-     double sar=1;
-     try{TrackShape(out tw,out th,out sar);}catch(Exception){}
-     if(sar<0.25||sar>4)sar=1;
-     // The track's size when it's the same picture (padding only adds a few lines), else what VLC says.
-     if(tw>0&&th>0&&tw<=w&&th<=h&&h-th<=64&&w-tw<=64){w=tw;h=th;}
-     double dar=h>0?w*sar/h:16.0/9;
+     uint w=width,h=height;
+     double dar=h>0?(double)w/h:16.0/9;   // the buffer's own shape; the page shows it with the video's real shape
      int outH=(int)Math.Min(h,(uint)maxH),outW=(int)Math.Round(outH*dar);
      if(outW>maxW){outW=maxW;outH=(int)Math.Round(outW/dar);}
      outW=Math.Max(2,outW&~1);
@@ -258,7 +269,7 @@ sealed class Vlc : IDisposable {
        if(current!=null){retired.Add(current);current=null;}
        nextSlot=0;
      }
-     Log("VLC: picture "+inW+"x"+inH+" (track "+tw+"x"+th+", SAR "+sar.ToString("0.###",CultureInfo.InvariantCulture)+"), drawn at "+outW+"x"+outH);
+     Log("VLC: picture "+w+"x"+h+(outW!=w||outH!=h?", scaled to "+outW+"x"+outH:""));
      ui.BeginInvoke(new Action(()=>CreateFrames(id,outW,outH)));
      return 1;
    }catch(Exception e){Log("VLC format: "+e);return 0;}

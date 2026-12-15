@@ -94,13 +94,17 @@ async function play(name, url, engine, opts) {
   if (s.engine === 'vlc') {
     await waitFor(function () { return state().frames > 10; }, 15000, 'VLC frames on the canvas');
     var c = document.querySelector('#dinbox-video-layer canvas');
-    if (opts.shape && Math.abs(c.width / c.height - opts.shape) > 0.02) throw new Error('VLC picture ' + c.width + 'x' + c.height + ', expected shape ' + opts.shape.toFixed(3));
+    if (opts.shape) {   // the shape on screen, once VLC has said what it is
+      await sleep(1500);
+      var b = c.getBoundingClientRect();
+      if (Math.abs(b.width / b.height / opts.shape - 1) > 0.02) throw new Error('VLC picture shown at ' + Math.round(b.width) + 'x' + Math.round(b.height) + ' (buffer ' + c.width + 'x' + c.height + '), expected shape ' + opts.shape.toFixed(3));
+    }
   }
   var level = pictureLevel();
   await shot(name);
   if (level >= 0 && level < 8) throw new Error('the picture is black (level ' + level + ')');
   var c2 = document.querySelector('#dinbox-video-layer canvas');
-  return s.engine + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames, ' + c2.width + 'x' + c2.height : '');
+  return s.engine + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames, buffer ' + c2.width + 'x' + c2.height + ' shown at ' + Math.round(c2.getBoundingClientRect().width) + 'x' + Math.round(c2.getBoundingClientRect().height) : '');
 }
 
 async function run() {

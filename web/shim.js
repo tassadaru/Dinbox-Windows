@@ -142,7 +142,21 @@
       css(inner, { left: '0', top: '0', width: '100%', height: '100%' });
     }
     css(video, { 'object-fit': fit });
-    css(canvas, { 'object-fit': fit });
+    // VLC's canvas: placed by the video's real shape (non-square pixels, decoder padding), not its pixel size.
+    var iw = inner.clientWidth || bw, ih = inner.clientHeight || bh, dar = canvasShape();
+    if (!dar || fit === 'fill') css(canvas, { left: '0', top: '0', width: '100%', height: '100%', 'object-fit': 'fill' });
+    else {
+      var cw = iw, ch = iw / dar;
+      if (fit === 'contain' ? ch > ih : ch < ih) { ch = ih; cw = ih * dar; }
+      css(canvas, { left: Math.round((iw - cw) / 2) + 'px', top: Math.round((ih - ch) / 2) + 'px', width: Math.round(cw) + 'px', height: Math.round(ch) + 'px', 'object-fit': 'fill' });
+    }
+  }
+  var vlcShape = 0;
+  function canvasShape() {
+    if (vlcShape) return vlcShape;
+    if (!canvas || !canvas.width || !canvas.height) return 0;
+    var d = canvas.width / canvas.height;
+    return Math.abs(d / (16 / 9) - 1) < 0.03 ? 16 / 9 : d;   // until VLC knows: 1280x736 is 16:9 with padding
   }
   window.addEventListener('resize', function () { applyAspect(); });
 
@@ -439,6 +453,7 @@
   function startVlc(why) {
     var my = cur;
     my.engine = 'vlc'; my.started = false; my.tried.push('vlc');
+    vlcShape = 0;
     log('play vlc (' + why + '): ' + my.url);
     showEl('canvas');
     if (ctx) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
@@ -450,7 +465,7 @@
     if (d.kind !== 'vlc-frames') return;
     if (fb && fb.buf) try { wv.releaseBuffer(fb.buf); } catch (x) { }
     fb = { buf: e.getBuffer(), w: d.w, h: d.h, slots: d.slots, id: d.id, bytes: d.w * d.h * 4 };
-    if (ensureLayer()) { canvas.width = d.w; canvas.height = d.h; }
+    if (ensureLayer()) { canvas.width = d.w; canvas.height = d.h; applyAspect(); }
   });
 
   function drawFrame() {
@@ -473,6 +488,7 @@
       case 'pos': my.pos = m.ms || 0; my.posAt = Date.now(); if (m.len && !my.dur) my.dur = Math.round(m.len / 1000); break;
       case 'buffering': if (my.started) buffering(my, !!m.on); break;
       case 'paused': my.paused = !!m.on; break;
+      case 'shape': if (m.dar > 0.2 && m.dar < 5) { vlcShape = m.dar; applyAspect(); } break;
       case 'end': completed(my); break;
       case 'error': failed(m.msg || 'VLC could not play this stream'); break;
       case 'tracks':
@@ -666,7 +682,7 @@
 
   D.state = function () {
     return { engine: cur && cur.engine, started: !!(cur && cur.started), url: cur && cur.url, tried: cur ? cur.tried.slice() : [], frames: D.frames || 0,
-      layer: { x: layerStyle.x, y: layerStyle.y, w: layerStyle.w, h: layerStyle.h, top: layerStyle.top, shown: !!(box && box.style.display !== 'none') }, aspect: aspect, prefs: prefs, screen: [screenW, screenH] };
+      shape: canvasShape(), layer: { x: layerStyle.x, y: layerStyle.y, w: layerStyle.w, h: layerStyle.h, top: layerStyle.top, shown: !!(box && box.style.display !== 'none') }, aspect: aspect, prefs: prefs, screen: [screenW, screenH] };
   };
   window.addEventListener('pagehide', function () { stopAll(false); });
   post({ t: 'hello', url: location.href, hls: !!Hls, mpegts: !!mpegts });
