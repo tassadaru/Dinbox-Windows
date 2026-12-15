@@ -16,6 +16,10 @@ on:
         description: 'Dinbox Reborn release to build in (empty = latest), e.g. v2.6.1-fix12'
         required: false
         default: ''
+      release_tag:
+        description: 'Existing Dinbox-Windows release to (re)fill with Dinbox.exe, e.g. v0.1b (empty = none)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -36,8 +40,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REBORN_TAG: ${{ github.event.inputs.reborn_tag }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
         run: |
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '' }
+          $version = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { '' }
           .\build.ps1 -Version $version -RebornTag $env:REBORN_TAG
 
       - name: Test Dinbox Live
@@ -57,22 +62,24 @@ jobs:
             build/release-notes.md
 
       - name: Publish release
-        if: github.ref_type == 'tag' && steps.test.outcome == 'success'
+        if: (github.ref_type == 'tag' || github.event.inputs.release_tag != '') && steps.test.outcome == 'success'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          $title = "Dinbox for Windows $($tag.TrimStart('v'))"
+          $tag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } else { $env:GITHUB_REF_NAME }
+          $version = (Get-Content build/version.txt -TotalCount 1).Trim()
+          $title = "Dinbox for Windows $version"
+          $extra = @()
+          if ($version.Contains('-')) { $extra += '--prerelease' }
           $existing = @(gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
           if ($existing -contains $tag) {
-            # Release made on GitHub's website: add Dinbox.exe and the notes to it.
+            # Release made on GitHub's website (or a rebuild): add Dinbox.exe and the notes to it.
             gh release upload $tag build/Dinbox.exe --clobber
-            $extra = @()
-            if ($tag.Contains('-')) { $extra += '--prerelease' }
             gh release edit $tag --title $title --notes-file build/release-notes.md @extra
+          } elseif ($env:RELEASE_TAG) {
+            throw "There is no release $tag. Publish it on GitHub first (Releases, Draft a new release)."
           } else {
-            $extra = @()
-            if ($tag.Contains('-')) { $extra += '--prerelease' }
             gh release create $tag build/Dinbox.exe --title $title --notes-file build/release-notes.md @extra
           }

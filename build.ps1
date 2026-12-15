@@ -46,9 +46,15 @@ if (-not (Test-Path -LiteralPath $csc)) { throw "C# compiler not found: $csc (ne
 $out = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 if (-not $Version) { $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -TotalCount 1).Trim() }
-if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Version must look like 1.0.0 or 0.1.0-beta (got '$Version')." }
-$numericVersion = $Version -replace '-.*$', ''   # Windows file versions are numbers only
-$prerelease = $Version.Contains('-')
+# Accepts tags too: v1.0.0, 0.1.0-beta, and short forms like 0.1b (= 0.1.0-beta) or 1.2 (= 1.2.0).
+$m = [regex]::Match($Version.Trim(), '^[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?([A-Za-z][0-9A-Za-z.]*))?$')
+if (-not $m.Success) { throw "Version must look like 1.0.0, 0.1.0-beta or 0.1b (got '$Version')." }
+$numericVersion = '{0}.{1}.{2}' -f $m.Groups[1].Value, $(if ($m.Groups[2].Success) { $m.Groups[2].Value } else { '0' }), $(if ($m.Groups[3].Success) { $m.Groups[3].Value } else { '0' })
+$suffix = $m.Groups[4].Value
+if ($suffix -eq 'b') { $suffix = 'beta' } elseif ($suffix -eq 'a') { $suffix = 'alpha' }
+$Version = if ($suffix) { "$numericVersion-$suffix" } else { $numericVersion }   # Windows file versions are numbers only
+$prerelease = [bool]$suffix
+Set-Content -LiteralPath (Join-Path $out 'version.txt') -Value $Version -Encoding ASCII
 
 # ---- 1. Dinbox Reborn APK ----
 $RebornRepo = 'tassadaru/Dinbox-Reborn'
