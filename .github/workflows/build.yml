@@ -1,0 +1,57 @@
+# Builds Dinbox.exe on Windows with the C# compiler that comes with Windows.
+# Every push: build + Dinbox Live tests, Dinbox.exe as a downloadable artifact.
+# A tag like v1.0.0: also publishes a GitHub release with Dinbox.exe attached.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      reborn_tag:
+        description: 'Dinbox Reborn release to build in (empty = latest), e.g. v2.6.1-fix12'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build Dinbox.exe
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REBORN_TAG: ${{ github.event.inputs.reborn_tag }}
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '' }
+          .\build.ps1 -Version $version -RebornTag $env:REBORN_TAG
+
+      - name: Test Dinbox Live
+        continue-on-error: true
+        shell: powershell
+        run: |
+          choco install ffmpeg -y --no-progress | Out-Null
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $env:Path
+          python test.py
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Dinbox-exe
+          path: |
+            build/Dinbox.exe
+            build/release-notes.md
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME build/Dinbox.exe --title "Dinbox for Windows $env:GITHUB_REF_NAME" --notes-file build/release-notes.md
