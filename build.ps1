@@ -187,7 +187,7 @@ $cscArgs = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/win32
     '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
     "/r:$wv2Core", "/r:$wv2WinForms",
     "/resource:$wv2Core,wv2core", "/resource:$wv2WinForms,wv2winforms", "/resource:$wv2Loader,wv2loader",
-    '/resource:web\shim.js,shim', "/resource:$hlsJs,hls", "/resource:$mpegtsJs,mpegts")
+    '/resource:web\shim.js,shim', "/resource:$hlsJs,hls", "/resource:$mpegtsJs,mpegts", '/resource:THIRD-PARTY-NOTICES.md,notices')
 if (-not $NoVlc) { $cscArgs += "/resource:$vlcZip,vlc" }
 $cscArgs += @("/out:$exe", 'Program.cs', 'MainForm.cs', 'Bridge.cs', 'Vlc.cs', (Join-Path $out 'BuildInfo.cs'))
 Write-Host 'Compiling ...' -ForegroundColor Cyan

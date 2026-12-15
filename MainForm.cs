@@ -304,7 +304,7 @@ class MainForm : Form {
 
  void About(){
    MessageBox.Show(this,"Dinbox for Windows "+BuildInfo.AppVersion+"\n\nThe Dinbox portal in a Windows window (Microsoft Edge WebView2), with VLC "+BuildInfo.VlcVersion+" for streams the browser can't play.\n\n"+
-     "Portal: "+portalUrl+"\nDevice ID: "+Bridge.DeviceId+"\nSettings and log: "+Program.DataDir+"\n\nhttps://github.com/tassadaru/Dinbox-Windows","About Dinbox for Windows",MessageBoxButtons.OK,MessageBoxIcon.Information);
+     "Portal: "+portalUrl+"\nDevice ID: "+Bridge.DeviceId+"\nSettings and log: "+Program.DataDir+"\n\nBuilt-in software by others and its licences: THIRD-PARTY-NOTICES.txt in that folder.\n\nhttps://github.com/tassadaru/Dinbox-Windows","About Dinbox for Windows",MessageBoxButtons.OK,MessageBoxIcon.Information);
  }
 
  // ---- --selftest: tests\selftest.html drives the page; screenshots and the report go to the given folder.

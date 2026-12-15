@@ -220,6 +220,11 @@ static class Embedded {
        return name.StartsWith("Microsoft.Web.WebView2.")&&File.Exists(path)?Assembly.LoadFrom(path):null;
      };
      SetLoader();
+     try{   // the licences of what's built in (WebView2 SDK, hls.js, mpegts.js, VLC)
+       string notices=Path.Combine(DataDir,"THIRD-PARTY-NOTICES.txt");
+       string text=Text("notices");
+       if(!File.Exists(notices)||File.ReadAllText(notices,Encoding.UTF8)!=text)File.WriteAllText(notices,text,Encoding.UTF8);
+     }catch(Exception){}
      return null;
    }catch(Exception e){return e.Message;}
  }

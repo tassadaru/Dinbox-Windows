@@ -206,29 +206,37 @@ sealed class Vlc : IDisposable {
 
  // ---- picture callbacks (VLC's threads)
 
- // The video's sample aspect ratio, so that the picture we ask for has the right shape.
- double SampleAspect(){
+ // The video's visible size and sample aspect ratio from VLC's track list: the size VLC passes to OnFormat can
+ // include the decoder's padding (1280x736 for 1280x720 H.264), which would squash the picture.
+ bool TrackShape(out uint width,out uint height,out double sar){
+   width=height=0;
+   sar=1;
    IntPtr m=media,tracks;
-   if(m==IntPtr.Zero)return 1;
+   if(m==IntPtr.Zero)return false;
    uint n=libvlc_media_tracks_get(m,out tracks);
    try{
      for(int i=0;i<n;i++){
        IntPtr t=Marshal.ReadIntPtr(tracks,i*IntPtr.Size);
        if(Marshal.ReadInt32(t,12)!=1)continue;   // i_type: video
-       IntPtr v=Marshal.ReadIntPtr(t,24);
+       IntPtr v=Marshal.ReadIntPtr(t,24);        // libvlc_video_track_t {i_height, i_width, i_sar_num, i_sar_den, ...}
+       height=(uint)Marshal.ReadInt32(v,0);
+       width=(uint)Marshal.ReadInt32(v,4);
        uint num=(uint)Marshal.ReadInt32(v,8),den=(uint)Marshal.ReadInt32(v,12);
-       if(num>0&&den>0)return (double)num/den;
+       if(num>0&&den>0)sar=(double)num/den;
+       return width>0&&height>0;
      }
    }finally{if(n>0)libvlc_media_tracks_release(tracks,n);}
-   return 1;
+   return false;
  }
 
  uint OnFormat(ref IntPtr opaque,IntPtr chroma,ref uint width,ref uint height,IntPtr pitches,IntPtr lines){
    try{
-     uint w=width,h=height;
+     uint inW=width,inH=height,w=width,h=height,tw=0,th=0;
      double sar=1;
-     try{sar=SampleAspect();}catch(Exception){}
+     try{TrackShape(out tw,out th,out sar);}catch(Exception){}
      if(sar<0.25||sar>4)sar=1;
+     // The track's size when it's the same picture (padding only adds a few lines), else what VLC says.
+     if(tw>0&&th>0&&tw<=w&&th<=h&&h-th<=64&&w-tw<=64){w=tw;h=th;}
      double dar=h>0?w*sar/h:16.0/9;
      int outH=(int)Math.Min(h,(uint)maxH),outW=(int)Math.Round(outH*dar);
      if(outW>maxW){outW=maxW;outH=(int)Math.Round(outW/dar);}
@@ -250,7 +258,7 @@ sealed class Vlc : IDisposable {
        if(current!=null){retired.Add(current);current=null;}
        nextSlot=0;
      }
-     Log("VLC: picture "+w+"x"+h+" (SAR "+sar.ToString("0.###",CultureInfo.InvariantCulture)+"), drawn at "+outW+"x"+outH);
+     Log("VLC: picture "+inW+"x"+inH+" (track "+tw+"x"+th+", SAR "+sar.ToString("0.###",CultureInfo.InvariantCulture)+"), drawn at "+outW+"x"+outH);
      ui.BeginInvoke(new Action(()=>CreateFrames(id,outW,outH)));
      return 1;
    }catch(Exception e){Log("VLC format: "+e);return 0;}
@@ -289,7 +297,7 @@ sealed class Vlc : IDisposable {
        int slot=nextSlot;
        nextSlot=(nextSlot+1)%Slots;
        target=IntPtr.Add(f.Ptr,slot*f.Bytes);
-       picture=((long)f.Id<<8)|(long)(slot+1);
+       picture=((long)f.Id<<8)+slot+1;
      }else target=scratch;   // before the shared memory is ready: decoded, not shown
    }
    Marshal.WriteIntPtr(planes,target);

@@ -20,10 +20,12 @@ def make_media(folder):
         (os.path.join(folder, 'hls', 'index.m3u8'), ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod']),
         (os.path.join(folder, 'h264.ts'), ['-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-f', 'mpegts']),
         (os.path.join(folder, 'mpeg2.ts'), ['-c:v', 'mpeg2video', '-q:v', '4', '-c:a', 'mp2', '-f', 'mpegts']),
+        (os.path.join(folder, 'sd169.ts'), ['-vf', 'setsar=64/45', '-c:v', 'mpeg2video', '-q:v', '4', '-aspect', '16:9', '-c:a', 'mp2', '-b:a', '192k', '-f', 'mpegts']),
     ]
+    sd = ['-f', 'lavfi', '-i', 'testsrc2=size=720x576:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000', '-t', '12']
     for target, codec in jobs:
         if not os.path.exists(target):
-            subprocess.run(['ffmpeg', '-v', 'error', '-y'] + src + codec + [target], check=True)
+            subprocess.run(['ffmpeg', '-v', 'error', '-y'] + (sd if 'sd169' in target else src) + codec + [target], check=True)
 
 
 def page_scripts():

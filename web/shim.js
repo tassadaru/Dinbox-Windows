@@ -247,7 +247,28 @@
     hls.attachMedia(video);
   }
 
+  // mpegts.js drops video it can't decode (MPEG-2...) and plays the sound alone. Its stream table (PMT) shows
+  // such video first, so those channels go to VLC straight away.
+  var UNPLAYABLE_TS_VIDEO = { 1: 'MPEG-1', 2: 'MPEG-2', 16: 'MPEG-4 Part 2', 66: 'AVS', 128: 'MPEG-2 (DigiCipher)', 209: 'Dirac', 234: 'VC-1' };
+  var tsLogHooked = false;
+  function hookTsLog() {
+    if (tsLogHooked || !mpegts || !mpegts.LoggingControl) return;
+    tsLogHooked = true;
+    try { var L = mpegts.LoggingControl; L.enableVerbose = false; L.enableDebug = false; L.enableInfo = false; } catch (e) { }
+    mpegts.LoggingControl.addLogListener(function (level, msg) {
+      var i = String(msg).indexOf('Parsed first PMT: ');
+      var my = cur;
+      if (i < 0 || !my || !my.ts) return;
+      try {
+        var types = JSON.parse(String(msg).slice(i + 18)).pid_stream_type || {}, bad = [];
+        for (var pid in types) if (UNPLAYABLE_TS_VIDEO[types[pid]] && bad.indexOf(UNPLAYABLE_TS_VIDEO[types[pid]]) < 0) bad.push(UNPLAYABLE_TS_VIDEO[types[pid]]);
+        if (bad.length) later(function () { if (cur === my && my.ts) webFail('the browser can\'t play ' + bad.join(', ') + ' video'); });
+      } catch (e) { }
+    });
+  }
+
   function startMpegts(my, type) {
+    hookTsLog();
     var p = mpegts.createPlayer({ type: type === 'flv' ? 'flv' : 'mpegts', isLive: true, url: my.url },
       { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1.5, autoCleanupSourceBuffer: true });
     my.ts = p;

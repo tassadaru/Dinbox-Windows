@@ -91,11 +91,16 @@ async function play(name, url, engine, opts) {
   if (engine && s.engine !== engine) throw new Error('played with ' + s.engine + ', expected ' + engine + ' (tried ' + s.tried + ')');
   if (!since(t0, 'onVideoBufferingBegin').length) throw new Error('no onVideoBufferingBegin');
   await sleep(opts.settle || 2500);
-  if (s.engine === 'vlc') await waitFor(function () { return state().frames > 10; }, 15000, 'VLC frames on the canvas');
+  if (s.engine === 'vlc') {
+    await waitFor(function () { return state().frames > 10; }, 15000, 'VLC frames on the canvas');
+    var c = document.querySelector('#dinbox-video-layer canvas');
+    if (opts.shape && Math.abs(c.width / c.height - opts.shape) > 0.02) throw new Error('VLC picture ' + c.width + 'x' + c.height + ', expected shape ' + opts.shape.toFixed(3));
+  }
   var level = pictureLevel();
   await shot(name);
   if (level >= 0 && level < 8) throw new Error('the picture is black (level ' + level + ')');
-  return s.engine + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames' : '');
+  var c2 = document.querySelector('#dinbox-video-layer canvas');
+  return s.engine + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames, ' + c2.width + 'x' + c2.height : '');
 }
 
 async function run() {
@@ -132,7 +137,8 @@ async function run() {
   });
   await test('HLS in the browser player', function () { return play('hls', media + 'hls/index.m3u8', 'hls'); });
   await test('MPEG-TS in the browser player', function () { return play('mpegts', media + 'h264.ts', 'mpegts'); });
-  await test('MPEG-2 falls back to VLC', function () { return play('vlc-fallback', media + 'mpeg2.ts', 'vlc', { timeout: 90000 }); });
+  await test('MPEG-2 falls back to VLC', function () { return play('vlc-fallback', media + 'mpeg2.ts', 'vlc', { timeout: 90000, shape: 16 / 9 }); });
+  await test('Widescreen SD (720x576, 16:9) through VLC', function () { return play('vlc-sd', media + 'sd169.ts', 'vlc', { timeout: 60000, shape: 16 / 9 }); });
   await test('Video in a window of the page', async function () {
     var w = +screenInfo.Width, h = +screenInfo.Height;
     AndroidApp.CallSub('SetVideoBounds', false, String(w / 2), String(h / 2), String(w / 2), String(h / 2));
@@ -149,7 +155,7 @@ async function run() {
   });
   await test('VLC chosen as the player', async function () {
     AndroidApp.setVideoPlayerModifier('vlc_default');
-    try { return await play('vlc-chosen', media + 'hls/index.m3u8', 'vlc', { timeout: 60000 }); }
+    try { return await play('vlc-chosen', media + 'hls/index.m3u8', 'vlc', { timeout: 60000, shape: 16 / 9 }); }
     finally { AndroidApp.setVideoPlayerModifier('exoplayer'); AndroidApp.CallSub('VideoStop', true); }
   });
   var ok = results.every(function (r) { return r.ok; });

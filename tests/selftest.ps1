@@ -20,11 +20,13 @@ $src = @('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25', '-f', 'lavfi', '
 $jobs = @(
     @{ Out = (Join-Path $media 'hls\index.m3u8'); Args = @('-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod') },
     @{ Out = (Join-Path $media 'h264.ts'); Args = @('-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-f', 'mpegts') },
-    @{ Out = (Join-Path $media 'mpeg2.ts'); Args = @('-c:v', 'mpeg2video', '-q:v', '4', '-c:a', 'mp2', '-f', 'mpegts') }
+    @{ Out = (Join-Path $media 'mpeg2.ts'); Args = @('-c:v', 'mpeg2video', '-q:v', '4', '-c:a', 'mp2', '-f', 'mpegts') },
+    @{ Out = (Join-Path $media 'sd169.ts'); Src = @('-f', 'lavfi', '-i', 'testsrc2=size=720x576:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000', '-t', '12'); Args = @('-vf', 'setsar=64/45', '-c:v', 'mpeg2video', '-q:v', '4', '-aspect', '16:9', '-c:a', 'mp2', '-b:a', '192k', '-f', 'mpegts') }
 )
 foreach ($j in $jobs) {
     if (Test-Path -LiteralPath $j.Out) { continue }
-    & ffmpeg -v error -y @src @($j.Args) $j.Out
+    $in = if ($j.Src) { $j.Src } else { $src }
+    & ffmpeg -v error -y @in @($j.Args) $j.Out
     if ($LASTEXITCODE) { throw "ffmpeg couldn't make $($j.Out)" }
 }
 
