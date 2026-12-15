@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Management;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -36,9 +38,10 @@ class Tv {
  internal const string Activity=Package+"/ru.dienet.wolfy.tv.androidstb.view.SplashActivity";
  // Dinbox Home (home/ in this repository): Android's home screen here; it opens Dinbox when Android starts.
  internal const string HomePackage="io.github.tassadaru.dinboxhome",HomeActivity=HomePackage+"/.HomeActivity";
- // Console port; adb uses Port+1. It must stay within 5554-5584: adb finds emulators there by
- // itself, even after its server restarts (other emulators such as Nox or LDPlayer restart it).
- internal const int Port=5582;
+ // Console port; adb uses port+1. It stays within 5554-5584, where adb finds emulators by itself,
+ // and is chosen at each start among ports Windows lets us use: with Hyper-V / Windows Hypervisor
+ // Platform on, Windows reserves blocks of ports, and an emulator on a reserved port can't be reached.
+ internal const int DefaultPort=5582;
  // Dinbox's own adb server port, so other tools' adb servers (Nox, LDPlayer, ...) can't take it over.
  const string AdbServerPort="5041";
  internal const string Target="android-35";
@@ -48,7 +51,10 @@ class Tv {
  internal static readonly string Root=Ascii(Program.DataDir)?Program.DataDir:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"DinboxWindows");
  static readonly string home=Path.Combine(Root,"avd");
  internal static readonly string LogFile=Path.Combine(Program.DataDir,"startup.log");
- static readonly string Serial="emulator-"+Port,Device="-s "+Serial+" ";
+ static readonly string EmulatorLog=Path.Combine(Program.DataDir,"emulator.log");
+ int port=DefaultPort;
+ string serial="emulator-"+DefaultPort;   // becomes 127.0.0.1:<port+1> after a direct adb connect
+ string Device{get{return "-s "+serial+" ";}}
 
  readonly ITvHost host;
  readonly CancellationToken token;
@@ -108,10 +114,17 @@ class Tv {
    token.ThrowIfCancellationRequested();
    CheckAcceleration();
    PrepareDevice();
-   if(!Adb("devices",30).Contains(Serial+"\t"))StartEmulator();
+   ChoosePort();
+   Log("adb: "+FirstLines(Adb("version",30),1));
+   if(!Adb("devices",30).Contains(serial+"\t")){
+     if(EmulatorRunning())Log("Dinbox's emulator is already running; connecting to it.");
+     else StartEmulator();
+   }
    WaitForBoot();
-   string name=Adb(Device+"emu avd name").Split('\r','\n')[0].Trim();
-   if(name!=Name)throw new TvUnavailable("Port "+Port+" is already used by another Android emulator ("+name+"). Close it and open Dinbox again.",false);
+   if(serial.StartsWith("emulator-")){
+     string name=Adb(Device+"emu avd name").Split('\r','\n')[0].Trim();
+     if(name!=Name)throw new TvUnavailable("Port "+port+" is already used by another Android emulator ("+name+"). Close it and open Dinbox again.",false);
+   }
    Adb(Device+"shell wm dismiss-keyguard");
    string abis=Adb(Device+"shell getprop ro.product.cpu.abilist");
    Log("ABIs: "+abis);
@@ -130,7 +143,7 @@ class Tv {
      throw new TvUnavailable("Dinbox didn't open: "+FirstLines(launch,2),false);
    Thread.Sleep(3500);
    if(!Adb(Device+"shell pidof "+Package).Any(char.IsDigit))throw new TvUnavailable("Dinbox closed while it was starting.",false);
-   if(!headless)try{Maximize();}catch(Exception ex){Log("Window sizing skipped. "+ex.Message);}
+   if(!headless)try{Maximize(port);}catch(Exception ex){Log("Window sizing skipped. "+ex.Message);}
    Report("Dinbox TV started.");
  }
 
@@ -231,9 +244,57 @@ class Tv {
    if(!File.Exists(config))Embedded.Extract("config",config);
  }
 
+ static bool Free(int p){
+   try{var l=new TcpListener(IPAddress.Loopback,p);l.ExclusiveAddressUse=true;l.Start();l.Stop();return true;}
+   catch(SocketException){return false;}
+ }
+
+ // Re-uses the port of an emulator that is already running, otherwise the first free pair.
+ void ChoosePort(){
+   int saved;
+   bool known=int.TryParse(Program.Setting("tvport"),out saved)&&saved>=5554&&saved<=5584&&saved%2==0;
+   bool running=EmulatorRunning();
+   if(known&&running)port=saved;
+   else{
+     var candidates=new List<int>();
+     if(known)candidates.Add(saved);
+     if(!candidates.Contains(DefaultPort))candidates.Add(DefaultPort);
+     for(int p=5584;p>=5554;p-=2)if(!candidates.Contains(p))candidates.Add(p);
+     port=candidates.FirstOrDefault(candidate=>Free(candidate)&&Free(candidate+1));
+     if(port==0){
+       port=DefaultPort;
+       Log("No usable emulator port between 5554 and 5585; trying "+port+" anyway.");
+     }
+   }
+   try{
+     int code;
+     string ranges=Exec("netsh.exe","interface ipv4 show excludedportrange protocol=tcp",15,null,token,out code);
+     Log("Windows reserved TCP ports: "+Regex.Replace(ranges,@"\s+"," ").Trim());
+   }catch(OperationCanceledException){throw;}
+   catch(Exception){}
+   serial="emulator-"+port;
+   Program.Save("tvport",port.ToString());
+   Log("Emulator ports "+port+"/"+(port+1)+(running?" (emulator already running)":""));
+ }
+
+ // The emulator's own messages go to emulator.log (through cmd, so nothing breaks when Dinbox.exe exits).
+ static void LogEmulatorOutput(){
+   try{
+     using(var f=new FileStream(EmulatorLog,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+     using(var r=new StreamReader(f)){
+       var lines=r.ReadToEnd().Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
+       var tail=lines.Skip(Math.Max(0,lines.Length-40));
+       Log("emulator.log, last "+Math.Min(40,lines.Length)+" lines:"+Environment.NewLine+"    "+string.Join(Environment.NewLine+"    ",tail));
+     }
+   }catch(Exception e){Log("emulator.log unreadable: "+e.Message);}
+ }
+
  void StartEmulator(){
    Report("Starting Android. The first start takes a few minutes.");
-   var info=new ProcessStartInfo(emulator,"-avd "+Name+" -port "+Port+" -no-snapshot -no-boot-anim -no-metrics"+(headless?" -no-window -no-audio":"")){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=sdk};
+   string args="-avd "+Name+" -port "+port+" -no-snapshot -no-boot-anim -no-metrics"+(headless?" -no-window -no-audio":"");
+   Log("emulator "+args);
+   string shell=Environment.GetEnvironmentVariable("ComSpec")??"cmd.exe";
+   var info=new ProcessStartInfo(shell,"/d /s /c \"\""+emulator+"\" "+args+" > \""+EmulatorLog+"\" 2>&1\""){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=sdk};
    foreach(var v in env)info.EnvironmentVariables[v.Key]=v.Value;
    child=Process.Start(info);
  }
@@ -241,23 +302,38 @@ class Tv {
  void WaitForBoot(){
    var timer=Stopwatch.StartNew();
    var check=Stopwatch.StartNew();
-   bool restarted=false;
+   bool restarted=false,connected=false;
    while(Adb(Device+"shell getprop sys.boot_completed")!="1"){
      token.ThrowIfCancellationRequested();
      if(child!=null&&child.HasExited&&child.ExitCode!=0)
-       throw new TvUnavailable("The Android emulator stopped (exit code "+child.ExitCode+"). Check that virtualisation is on and that port "+Port+" is free.",false);
-     if(timer.Elapsed.TotalMinutes>8)throw new TvUnavailable("Android didn't finish starting within 8 minutes. Close the Dinbox emulator window and try again.",false);
+       {LogEmulatorOutput();throw new TvUnavailable("The Android emulator stopped (exit code "+child.ExitCode+"). Check that virtualisation is on.",false);}
+     if(timer.Elapsed.TotalMinutes>8){LogEmulatorOutput();throw new TvUnavailable("Android didn't finish starting within 8 minutes. Close the Dinbox emulator window and try again.",false);}
      if(check.Elapsed.TotalSeconds>=30){
        check.Restart();
        string devices=Adb("devices",30);
        Log("adb devices: "+devices.Replace("\r","").Replace("\n"," | "));
-       if(timer.Elapsed.TotalSeconds>40&&!EmulatorRunning())
+       if(timer.Elapsed.TotalSeconds>40&&!EmulatorRunning()){
+         LogEmulatorOutput();
          throw new TvUnavailable("The Android emulator closed before Android finished starting. Open Dinbox again.",false);
-       // adb hasn't seen the emulator after a minute: restart adb's server, which looks for it again.
-       if(!restarted&&timer.Elapsed.TotalSeconds>60&&!devices.Contains(Serial)){
+       }
+       // adb hasn't found the emulator by itself: connect to its adb port directly.
+       if(!connected&&timer.Elapsed.TotalSeconds>45&&!devices.Contains(serial)){
+         connected=true;
+         string direct="127.0.0.1:"+(port+1);
+         string answer=Adb("connect "+direct,30);
+         Log("adb connect "+direct+": "+answer);
+         if(answer.Contains("connected to"))serial=direct;
+       }
+       // Still nothing: restart adb's server once, look again, and keep the emulator's messages.
+       if(!restarted&&timer.Elapsed.TotalSeconds>90&&!devices.Contains(serial)){
          restarted=true;
+         LogEmulatorOutput();
          Log("adb kill-server: "+Adb("kill-server",30));
          Log("adb start-server: "+Adb("start-server",60));
+         string direct="127.0.0.1:"+(port+1);
+         string answer=Adb("connect "+direct,30);
+         Log("adb connect "+direct+": "+answer);
+         if(answer.Contains("connected to"))serial=direct;
        }
      }
      Thread.Sleep(1500);
@@ -362,7 +438,7 @@ class Tv {
  static List<int> EmulatorProcesses(){
    var ids=new List<int>();
    try{
-     using(var search=new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name LIKE 'qemu-system%'"))
+     using(var search=new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name LIKE 'qemu-system%' OR Name = 'emulator.exe'"))
        foreach(ManagementObject o in search.Get())
          using(o){
            string line=Convert.ToString(o["CommandLine"]);
@@ -376,7 +452,8 @@ class Tv {
  // Only stops an emulator this run started (after a failure or when the user picks Dinbox Live).
  internal void StopEmulator(){
    if(child==null)return;
-   try{Log("emu kill: "+Shell(adb,Device+"emu kill",10,CancellationToken.None));Thread.Sleep(1500);}catch(Exception){}
+   if(serial.StartsWith("emulator-"))
+     try{Log("emu kill: "+Shell(adb,Device+"emu kill",10,CancellationToken.None));Thread.Sleep(1500);}catch(Exception){}
    foreach(int id in EmulatorProcesses())
      if(id>0)try{using(var p=Process.GetProcessById(id))p.Kill();}catch(Exception){}
    Kill(child);
@@ -395,11 +472,11 @@ class Tv {
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 
  // Fits the 16:9 emulator picture to the monitor, leaving room for the taskbar and emulator controls.
- internal static bool Maximize(){
+ internal static bool Maximize(int port){
    IntPtr previous=IntPtr.Zero;
    try{previous=SetThreadDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
    try{
-     string title="Android Emulator - "+Name+":"+Port;
+     string title="Android Emulator - "+Name+":"+port;
      for(int i=0;i<10;i++){
        foreach(var p in Process.GetProcessesByName("qemu-system-x86_64"))
        using(p){

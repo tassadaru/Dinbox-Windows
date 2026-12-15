@@ -47,7 +47,12 @@ static class Program {
  [STAThread] static int Main(string[] args){
    ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
    string first=args.Length>0?args[0]:"";
-   if(first=="--maximize-only"){Tv.SetProcessDPIAware();return Tv.Maximize()?0:1;}
+   if(first=="--maximize-only"){
+     int port;
+     if(!int.TryParse(Setting("tvport"),out port))port=Tv.DefaultPort;
+     Tv.SetProcessDPIAware();
+     return Tv.Maximize(port)?0:1;
+   }
    if(first=="--test-tv")return Tv.HeadlessTest();
    Application.EnableVisualStyles();
    if(first=="--live")return Live(new string[0],null);

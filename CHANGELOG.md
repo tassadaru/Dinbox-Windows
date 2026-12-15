@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.1.3-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.4-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.1.3-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.4-beta / internal test, included in 0.1.4-beta |
 | 0.1.2-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.3-beta / internal test, included in 0.1.3-beta |
 | 0.1.1-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, înlocuită de 0.1.2-beta / internal test, superseded by 0.1.2-beta |
 | 0.1.0-beta (`v0.1b`) | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.1.1-beta / superseded by 0.1.1-beta |
@@ -19,6 +20,27 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 [English](INSTALL.en.md)
 
 ---
+
+## 0.1.4-beta
+
+**Română**
+
+* **Dinbox ajunge la emulator chiar dacă Windows îi blochează porturile.** Pe un PC real, Androidul
+  pornea, dar nimic nu se putea conecta la el, așa că Dinbox nu se instala. Cu *Windows Hypervisor
+  Platform* pornit, Windows rezervă blocuri de porturi de rețea; acum Dinbox alege la fiecare
+  pornire porturi pe care Windows le permite și, dacă tot nu găsește emulatorul, se conectează
+  direct la el.
+* Mesajele emulatorului se păstrează în `emulator.log`, iar `startup.log` notează porturile alese și
+  porturile rezervate de Windows, ca o problemă să poată fi găsită dintr-o singură încercare.
+
+**English**
+
+* **Dinbox reaches the emulator even when Windows blocks its ports.** On a real PC, Android started
+  but nothing could connect to it, so Dinbox never got installed. With *Windows Hypervisor Platform*
+  on, Windows reserves blocks of network ports; Dinbox now picks ports Windows allows at every
+  start and, if it still can't find the emulator, connects to it directly.
+* The emulator's messages are kept in `emulator.log`, and `startup.log` records the chosen ports and
+  the ports Windows reserves, so a problem can be found from a single attempt.
 
 ## 0.1.3-beta
 

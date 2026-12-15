@@ -195,7 +195,7 @@ virtualisation is on”** (*Dinbox TV nu poate rula până nu pornești virtuali
 | **„Android didn't finish starting within 8 minutes”** (*Android nu a terminat pornirea în 8 minute*) | Închide fereastra emulatorului și deschide Dinbox din nou. Prima pornire e cea mai lentă, mai ales pe un hard disk (nu SSD). Pe laptop, pune-l la încărcat. Dacă ai alte emulatoare Android (Nox, LDPlayer, BlueStacks), închide-le întâi. |
 | **„The Android emulator closed before Android finished starting”** (*emulatorul s-a închis înainte să pornească Android*) | Fereastra emulatorului a fost închisă (sau s-a oprit) în timpul pornirii. Deschide Dinbox din nou și lasă-l să termine; fereastra arată Dinbox singură. |
 | **„The Android emulator stopped (exit code …)”** (*emulatorul s-a oprit*) | Repornește PC-ul și încearcă din nou. Actualizează driverul plăcii video. Verifică [virtualizarea](#virtualizarea). |
-| **„Port 5582 is already used by another Android emulator”** (*portul e folosit de alt emulator*) | Închide celelalte emulatoare Android (Android Studio, BlueStacks, …) și deschide Dinbox din nou. |
+| **„Port … is already used by another Android emulator”** (*portul e folosit de alt emulator*) | Închide celelalte emulatoare Android (Android Studio, BlueStacks, …) și deschide Dinbox din nou. |
 | **„This Android emulator image can't run ARM apps…”** (*nu poate rula aplicații ARM*) | Dinbox TV nu poate merge cu această versiune de emulator; se deschide Dinbox Live. Te rog [raportează](#cum-ceri-ajutor), cu `startup.log`. |
 | **„Replace the Dinbox app?”** (*Înlocuiești aplicația Dinbox?*) | Emulatorul are deja alt Dinbox (probabil cel original). **Replace it** (*Înlocuiește-l*) instalează Dinbox Reborn; vei intra din nou în cont. **Keep the current app** (*Păstrează aplicația*) îl lasă cum e. |
 | **„Android refused to install Dinbox: …”** sau **„Android didn't accept the Dinbox app and gave no reason”** (*Android nu a acceptat aplicația Dinbox*) | Deschide Dinbox din nou: la prima pornire Android e adesea încă ocupat, iar pornirea următoare continuă de acolo (nu se descarcă nimic din nou). Dacă se repetă, [raportează](#cum-ceri-ajutor) cu `startup.log`. |
@@ -239,8 +239,8 @@ Deschide o problemă (*issue*) la
 **[github.com/tassadaru/Dinbox-Windows/issues](https://github.com/tassadaru/Dinbox-Windows/issues)**
 (ai nevoie de un cont GitHub gratuit) și pune:
 
-1. Fișierul **`startup.log`**: apasă **Windows + R**, scrie `%LOCALAPPDATA%\DinboxWindows`, apasă
-   **Enter** și atașează `startup.log` de acolo.
+1. Fișierele **`startup.log`** și **`emulator.log`**: apasă **Windows + R**, scrie
+   `%LOCALAPPDATA%\DinboxWindows`, apasă **Enter** și atașează-le pe amândouă de acolo.
 2. Versiunea Dinbox pentru Windows (din titlul versiunii, de exemplu *0.1.0-beta*) și versiunea de
    Windows (*Settings → System → About*).
 3. Ce ai făcut și ce mesaj ai văzut (o captură de ecran ajută: **Windows + Shift + S**).
