@@ -112,6 +112,9 @@ volume keys or the speaker icon).
 * **Check for updates**: Dinbox looks for a new version on the Releases page. It also looks by itself when it
   starts and every 6 hours; a new version downloads in the background and installs when you agree or when
   you close Dinbox.
+* **Always the highest video quality**: on channels with several qualities, starts and stays at the highest.
+  Unticked (from the start), Dinbox picks the best quality the connection carries, measured as it plays (the
+  speed shows in brackets).
 * **Update automatically**: on from the start; untick it to look only when you choose.
 * **Open the log folder**: `dinbox.log` is there, useful when you ask for help.
 * **About Dinbox for Windows**: the version and this device's code.

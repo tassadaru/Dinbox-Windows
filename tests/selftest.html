@@ -254,6 +254,22 @@ async function run() {
     await sleep(3300);
     if (getComputedStyle(n).display !== 'none') throw new Error('did not hide by itself');
   });
+  await test('Video quality: the best for the measured speed, or always the highest', async function () {
+    async function startAt(quality, bps) {
+      window.__dinbox.testPrefs({ quality: quality });
+      window.__dinbox.speedBps(bps);
+      var t0 = Date.now();
+      AndroidApp.CallSub('VideoLoadChannel', true, media + 'abr/master.m3u8');
+      await waitFor(function () { return since(t0, 'onVideoStart').length; }, 45000, 'onVideoStart');
+      return video().videoHeight;
+    }
+    var slow = await startAt('auto', 600000), fast = await startAt('auto', 50000000), highest = await startAt('highest', 600000);
+    window.__dinbox.testPrefs({ quality: 'auto' });
+    AndroidApp.CallSub('VideoStop', false);
+    var detail = 'measured 0.6 Mbit/s: ' + slow + 'p; 50 Mbit/s: ' + fast + 'p; always the highest (0.6 Mbit/s): ' + highest + 'p';
+    if (slow !== 180 || fast !== 720 || highest !== 720) throw new Error(detail);
+    return detail;
+  });
   await test('A stream that stops: a message, then it plays again (as Dinbox Reborn fix12)', async function () {
     var t0 = Date.now(), url = media + 'hls/index.m3u8', fresh = false;
     if (!crossSite) {   // Chrome harness: the link comes from a server call (as the portal's channel/url), asked again for a fresh one

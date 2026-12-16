@@ -58,7 +58,7 @@ class Bridge {
  void Reply(string id,string value){Post(new Dictionary<string,object>{{"t","cb"},{"id",id},{"v",value??""}});}
 
  internal void SendPrefs(){
-   Post(new Dictionary<string,object>{{"t","prefs"},{"player",Player},{"volume",Volume},{"fullscreen",form.IsFullscreen},{"debug",Program.Opt.Debug},{"relay",form.Relay!=null?form.Relay.Base:null},{"hover",Program.Setting("mousehover")=="1"},{"smooth",Program.Setting("smoothmotion")!="0"},{"version",BuildInfo.AppVersion},{"update",form.UpdateVersion}});
+   Post(new Dictionary<string,object>{{"t","prefs"},{"player",Player},{"volume",Volume},{"fullscreen",form.IsFullscreen},{"debug",Program.Opt.Debug},{"relay",form.Relay!=null?form.Relay.Base:null},{"hover",Program.Setting("mousehover")=="1"},{"smooth",Program.Setting("smoothmotion")!="0"},{"quality",Program.Setting("quality")=="highest"?"highest":"auto"},{"version",BuildInfo.AppVersion},{"update",form.UpdateVersion}});
  }
 
  internal void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs e){
@@ -99,6 +99,7 @@ class Bridge {
      case "selftest": form.SelfTestMessage(m); break;
      case "clearance": form.RenewClearance(S(m,"url")); break;
      case "memory": if(form.Memory!=null)form.Memory.PlayerState(m); break;
+     case "speed": form.LastSpeedBps=N(m,"bps"); break;
      case "fps":{
        double fps;
        if(double.TryParse(S(m,"fps"),NumberStyles.Float,CultureInfo.InvariantCulture,out fps)){Log("film frame rate "+fps.ToString("0.###",CultureInfo.InvariantCulture)+" fps ("+S(m,"engine")+")");form.FilmRate(fps);}

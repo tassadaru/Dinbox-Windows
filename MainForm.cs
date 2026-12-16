@@ -96,6 +96,7 @@ class MainForm : Form {
      (ipv4!=null?" --proxy-server=http://"+ipv4.Address:"");
  }
  internal Ipv4Proxy Ipv4;
+ internal long LastSpeedBps;   // the last download speed the page measured (F12 menu)
  void StartIpv4(){
    if(!Ipv4Proxy.Wanted){Log("IPv4 only: off (ipv4only=0 in settings.txt)");return;}
    try{
@@ -671,6 +672,12 @@ class MainForm : Form {
      Program.Save("matchrate",MatchRate?"0":"1");
      Log("match the screen to the film: "+(MatchRate?"on":"off"));
      if(MatchRate)RateForWindow();else Task.Run(()=>DisplayRate.Restore());
+   }));
+   bool highest=Program.Setting("quality")=="highest";
+   menu.Items.Add(item("Always the highest video quality"+(LastSpeedBps>0?" (connection: "+(LastSpeedBps/1e6).ToString(LastSpeedBps<1e7?"0.0":"0",CultureInfo.InvariantCulture)+" Mbit/s)":""),highest,()=>{
+     Program.Save("quality",highest?"auto":"highest");
+     Log("video quality: "+(highest?"the best for the connection":"always the highest"));
+     if(Bridge!=null)Bridge.SendPrefs();
    }));
    bool smoothMotion=Program.Setting("smoothmotion")!="0";
    menu.Items.Add(item("Smooth motion when the screen can't match the film",smoothMotion,()=>{

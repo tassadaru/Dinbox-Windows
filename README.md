@@ -77,10 +77,12 @@ conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incl
 detaliile: [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
-### 0.3.7-beta (în test): mesaje și reconectare când transmisia se oprește
+### 0.3.7-beta (în test): mesaje și reconectare când transmisia se oprește, cea mai bună calitate
 
 * Ca la Dinbox Reborn fix12: ultima imagine rămâne pe ecran, un mesaj în mijloc spune ce s-a întâmplat și
   numără încercările, iar Dinbox cere singur un link nou, cel mult un minut. *Transmisia a revenit* când merge.
+* **Test de viteză din mers:** canalele cu mai multe calități pornesc direct la cea mai bună pe care o duce
+  conexiunea; **F12 → Always the highest video quality** alege mereu cea mai înaltă.
 
 <a name="v0.3.6"></a>
 ### 0.3.6-beta (`v0.3.6b`, cea mai nouă publicată): rezervă mai mare de video, mai multe conexiuni
@@ -269,7 +271,7 @@ Toate în `%LOCALAPPDATA%\DinboxWindows`:
 
 * `WebView2\`: conectarea la portal și datele lui (ca un profil de browser).
 * `settings.txt`: tot ecranul, playerul, volumul, potrivirea ecranului cu filmul (`matchrate`), mișcarea
-  fluentă (`smoothmotion`), actualizarea automată (`autoupdate`), doar IPv4 (`ipv4only`), mărimea paginii portalului (`viewport`) și
+  fluentă (`smoothmotion`), actualizarea automată (`autoupdate`), doar IPv4 (`ipv4only`), calitatea video (`quality=highest`), mărimea paginii portalului (`viewport`) și
   identitatea de dispozitiv a acestui PC pentru portal (`device.id`, `device.serial`, `device.mac`).
   Identitatea e generată la întâmplare la prima pornire și apoi păstrată, ca portalul să vadă mereu același
   dispozitiv; adresa MAC reală a PC-ului nu e trimisă niciodată.

@@ -26,6 +26,10 @@ def make_media(folder):
     for target, codec in jobs:
         if not os.path.exists(target):
             subprocess.run(['ffmpeg', '-v', 'error', '-y'] + (sd if 'sd169' in target else src) + codec + [target], check=True)
+    # a stream with two qualities (180p and 720p), as a multi-quality channel
+    if not os.path.exists(os.path.join(folder, 'abr', 'master.m3u8')):
+        os.makedirs(os.path.join(folder, 'abr'), exist_ok=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y'] + ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '12', '-filter_complex', '[0:v]split=2[a][b];[a]scale=320:180[lo];[b]scale=1280:720[hi]', '-map', '[lo]', '-map', '1:a', '-map', '[hi]', '-map', '1:a', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-b:v:0', '300k', '-b:v:1', '2500k', '-c:a', 'aac', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod', '-master_pl_name', 'master.m3u8', '-hls_segment_filename', 'abr/v%v_%03d.ts', '-var_stream_map', 'v:0,a:0 v:1,a:1', 'abr/v%v.m3u8'], check=True, cwd=folder)
 
 
 def page_scripts():

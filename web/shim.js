@@ -307,13 +307,33 @@
     startVlc(reason || 'web player could not play it');
   }
 
+  // --- the connection's speed and the video quality
+  // Every piece of video that comes in is a little speed test (bytes over time, through the relay's parallel
+  // connections). The result is kept between channels and starts. A channel with several qualities then starts
+  // at the best one the measured speed carries (hls.js would start at a low one and climb), and keeps adapting;
+  // or, with F12 > "Always the highest video quality", at the highest one, and stays there.
+  var speed = { bps: 0, logged: false };
+  try { speed.bps = +localStorage.getItem('dinbox.speed') || 0; } catch (e) { }
+  function measured(bytes, ms) {
+    if (bytes < 150000 || ms <= 0) return;
+    var bps = bytes * 8 * 1000 / ms;
+    speed.bps = speed.bps ? speed.bps * 0.7 + bps * 0.3 : bps;
+    try { localStorage.setItem('dinbox.speed', String(Math.round(speed.bps))); } catch (e) { }
+    post({ t: 'speed', bps: Math.round(speed.bps) });
+  }
+  function mbit(bps) { return (bps / 1e6).toFixed(bps < 1e7 ? 1 : 0) + ' Mbit/s'; }
+  function levelName(l) { return (l.height ? l.height + 'p' : '?') + ' ' + mbit(l.bitrate || 0); }
+  D.testPrefs = function (o) { for (var k in o) prefs[k] = o[k]; };
+  D.speedBps = function (v) { if (v !== undefined) { speed.bps = v; try { localStorage.setItem('dinbox.speed', String(v)); } catch (e) { } } return speed.bps; };
+
   // --- browser engines
   function startHls(my) {
     // A bigger cushion against a slow route (a VPN): up to 60 s of video ahead, and live channels play about
     // 30 s behind live (5 pieces of 6 s) instead of 18 s, so a slow minute empties the cushion, not the screen.
     var hls = new Hls({
       enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120,
-      liveSyncDurationCount: 5, liveDurationInfinity: true,
+      liveSyncDurationCount: 5, liveDurationInfinity: true, capLevelToPlayerSize: false,
+      abrEwmaDefaultEstimate: speed.bps ? speed.bps * 0.8 : 5e6,
       manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 6, fragLoadingRetryDelay: 500, startFragPrefetch: true
     });
     my.hls = hls;
@@ -329,7 +349,32 @@
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !codec && !my.recovered) { my.recovered = true; try { hls.recoverMediaError(); } catch (e) { } return; }
       webFail('hls ' + d.type + ' ' + d.details + (d.response && d.response.code ? ' HTTP ' + d.response.code : '') + (d.error ? ' ' + d.error.message : ''));
     });
-    hls.on(Hls.Events.MANIFEST_PARSED, function () { if (cur === my) tryPlay(my); });
+    hls.on(Hls.Events.MANIFEST_PARSED, function () {
+      if (cur !== my) return;
+      var levels = hls.levels || [];
+      if (levels.length > 1) {
+        var order = levels.map(function (l, i) { return i; }).sort(function (a, b) { return (levels[a].bitrate || 0) - (levels[b].bitrate || 0); });
+        var top = order[order.length - 1], pick = order[0], why;
+        if (prefs.quality === 'highest') { pick = top; why = 'the highest (F12 setting)'; }
+        else if (speed.bps) {
+          order.forEach(function (i) { if ((levels[i].bitrate || 0) <= speed.bps * 0.8) pick = i; });
+          why = 'the best for the measured ' + mbit(speed.bps);
+        } else { pick = top; why = 'the highest to start (no speed measured yet; it adapts)'; }
+        hls.startLevel = pick;
+        if (prefs.quality === 'highest') hls.currentLevel = pick;   // and stays there
+        log('qualities: ' + order.slice().reverse().map(function (i) { return levelName(levels[i]); }).join(', ') + '; starting at ' + levelName(levels[pick]) + ', ' + why);
+      }
+      tryPlay(my);
+    });
+    hls.on(Hls.Events.FRAG_LOADED, function (ev, d) {
+      try { var st = d.frag.stats; measured(st.loaded || st.total || 0, st.loading.end - st.loading.start); } catch (e) { }
+      if (!speed.logged && speed.bps) { speed.logged = true; log('download speed: ' + mbit(speed.bps) + ' (measured while playing)'); }
+    });
+    hls.on(Hls.Events.LEVEL_SWITCHED, function (ev, d) {
+      if (cur !== my || !hls.levels || !hls.levels[d.level] || my.levelShown === d.level) return;
+      if (my.levelShown !== undefined) log('quality: ' + levelName(hls.levels[d.level]) + (prefs.quality === 'highest' ? '' : ' (adapting to the speed)'));
+      my.levelShown = d.level;
+    });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
     showEl('video');

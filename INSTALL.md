@@ -117,6 +117,9 @@ volum ale tastaturii sau pictograma de difuzor).
 * **Check for updates** (*Caută actualizări*): Dinbox caută o versiune nouă pe pagina Releases. Oricum caută
   singur la pornire și apoi la fiecare 6 ore; versiunea nouă se descarcă în fundal și se instalează când
   accepți sau când închizi Dinbox.
+* **Always the highest video quality** (*Mereu cea mai bună calitate video*): la canalele cu mai multe calități,
+  pornește și rămâne la cea mai înaltă. Debifat (din start), Dinbox alege cea mai bună calitate pe care o duce
+  conexiunea, măsurată din mers (viteza apare în paranteză).
 * **Update automatically** (*Actualizează automat*): pornit din start; debifează-l ca să cauți doar când vrei tu.
 * **Open the log folder** (*Deschide dosarul cu jurnalul*): acolo e `dinbox.log`, util când ceri ajutor.
 * **About Dinbox for Windows** (*Despre*): versiunea și codul acestui dispozitiv.

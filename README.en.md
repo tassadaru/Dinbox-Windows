@@ -77,11 +77,13 @@ without a tag were internal tests, included in the next published one. All the d
 [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
-### 0.3.7-beta (in testing): messages and reconnecting when the broadcast stops
+### 0.3.7-beta (in testing): messages and reconnecting when the broadcast stops, the best quality
 
 * As in Dinbox Reborn fix12: the last picture stays on screen, a message in the middle says what happened and
   counts the tries, and Dinbox asks for a fresh link by itself, for at most a minute. *The broadcast is back*
   when it works.
+* **A speed test on the go:** channels with several qualities start straight at the best one the connection
+  carries; **F12 → Always the highest video quality** always picks the highest.
 
 <a name="v0.3.6"></a>
 ### 0.3.6-beta (`v0.3.6b`, latest published): a bigger video cushion, more connections
@@ -270,7 +272,7 @@ All in `%LOCALAPPDATA%\DinboxWindows`:
 
 * `WebView2\`: the portal's sign-in and data (like a browser profile).
 * `settings.txt`: full screen, player, volume, matching the screen to the film (`matchrate`), smooth motion
-  (`smoothmotion`), automatic updates (`autoupdate`), IPv4 only (`ipv4only`), the portal's page size (`viewport`), and this PC's device identity for the portal
+  (`smoothmotion`), automatic updates (`autoupdate`), IPv4 only (`ipv4only`), video quality (`quality=highest`), the portal's page size (`viewport`), and this PC's device identity for the portal
   (`device.id`, `device.serial`, `device.mac`). The identity is made up at random on the first start and
   then kept, so the portal always sees the same device; the PC's real MAC address is never sent.
 * `update\`: a downloaded update until it's installed.

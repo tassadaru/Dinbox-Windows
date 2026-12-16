@@ -59,6 +59,11 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   eroarea ajunge la portal, ca înainte. Schimbarea canalului oprește reîncercările.
 * Dacă imaginea stă pe loc: după 2 secunde apare *Imaginea s-a oprit: transmisia întârzie. Aștept semnalul…*,
   iar după 6 secunde Dinbox reia transmisia ca mai sus.
+* **Test de viteză și cea mai bună calitate.** Fiecare bucată de video care vine e un mic test de viteză, iar
+  viteza măsurată se ține minte între canale și porniri. Un canal cu mai multe calități pornește direct la cea
+  mai bună pe care o duce conexiunea (înainte pornea de jos și urca) și se adaptează în continuare; cu
+  **F12 → Always the highest video quality**, pornește și rămâne la cea mai înaltă. Meniul F12 arată ultima
+  viteză măsurată.
 
 **English**
 
@@ -71,6 +76,11 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   minute: a final message, and the error reaches the portal as before. Changing channel stops the retries.
 * If the picture stands still: after 2 seconds *The picture paused: the broadcast is delayed. Waiting for the
   signal…*, and after 6 seconds Dinbox resumes the broadcast as above.
+* **A speed test and the best quality.** Every piece of video that comes in is a little speed test, and the
+  measured speed is kept between channels and starts. A channel with several qualities starts straight at the
+  best one the connection carries (before, it started low and climbed) and keeps adapting; with
+  **F12 → Always the highest video quality**, it starts at the highest and stays there. The F12 menu shows the
+  last measured speed.
 
 ---
 
