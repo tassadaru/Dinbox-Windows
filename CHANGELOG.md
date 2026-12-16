@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | rotița mouse-ului mișca doar meniul / the mouse wheel moved only the menu |
 | 0.3.1-beta (`v0.3.1b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
 | 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
 | 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-beta / internal test, included in 0.3.0-beta |
@@ -38,6 +39,25 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.3-beta
+
+**Română**
+
+* **Rotița mouse-ului derulează partea de sub cursor.** La filme (VOD), rotița schimba doar selecția din meniul
+  din stânga, chiar cu mouse-ul deasupra titlurilor. Portalul derulează partea în care crede că e cursorul, iar
+  Dinbox nu-i spunea unde e cursorul (ca trecerea cu mouse-ul să nu mute selecția). Acum, la prima mișcare a
+  rotiței după ce ai mutat mouse-ul, Dinbox îi spune portalului ce e sub cursor, așa că se derulează titlurile.
+
+**English**
+
+* **The mouse wheel scrolls the part under the pointer.** In films (VOD), the wheel only changed the selection
+  in the menu on the left, even with the mouse over the titles. The portal scrolls the part it thinks the
+  pointer is in, and Dinbox didn't tell it where the pointer was (so that hovering wouldn't move the selection).
+  Now, at the first turn of the wheel after the mouse moved, Dinbox tells the portal what's under the pointer,
+  so the titles scroll.
 
 ---
 

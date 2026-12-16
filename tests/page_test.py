@@ -114,6 +114,20 @@ def mouse_checks(page):
     page.wait_for_timeout(200)
     right = page.evaluate('[keys.slice(window.__k0), window.__m.slice()]')
     out.append(('A right click is Back', right[0] == [4] and not any(e.endswith(':click') for e in right[1]), str(right)))
+    # The wheel over the titles scrolls the titles (a portal-like page: hovering a part focuses it, the wheel
+    # moves the selection in the focused part), not the menu on the left that had the focus.
+    page.evaluate('''() => {
+      window.__w = { focus: 'menu', menu: 0, titles: 0 };
+      [['A', 'menu'], ['B', 'titles']].forEach(([id, part]) => document.getElementById('m' + id).addEventListener('mouseover', () => { window.__w.focus = part; }));
+      if (!window.__wheelHooked) { window.__wheelHooked = 1; document.addEventListener('wheel', e => { window.__w[window.__w.focus] += e.deltaY > 0 ? 1 : -1; }); }
+    }''')
+    page.mouse.move(600, 300)
+    page.mouse.move(790, 465)
+    for _ in range(3):
+        page.mouse.wheel(0, 100)
+        page.wait_for_timeout(120)
+    w = page.evaluate('Object.assign({}, window.__w)')
+    out.append(('The wheel scrolls the part under the pointer', w == {'focus': 'titles', 'menu': 0, 'titles': 3}, str(w)))
     page.evaluate("document.querySelectorAll('.mtest').forEach(e => e.remove())")
     # The close button over a playing film
     page.evaluate('''() => { window.__keys0 = keys.length; window.__t0 = Date.now(); AndroidApp.CallSub('VideoLoadChannel', true, media + 'hls/index.m3u8'); }''')

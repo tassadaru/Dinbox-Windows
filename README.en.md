@@ -44,7 +44,7 @@ the TV box**, full screen on the PC. Nothing else to install: no Android emulato
   background and resends the portal's turned-away calls, so the portal doesn't stop with "The authorization
   key has expired".
 * **Updates itself** from this project's releases (see [Updates](#updates)).
-* The **keyboard is the remote control** (see the table below). With the mouse, a click selects and a right click is Back (hovering
+* The **keyboard is the remote control** (see the table below). With the mouse, a click selects, the wheel scrolls the part under the pointer and a right click is Back (hovering
   doesn't move the selection; `mousehover=1` in `settings.txt` brings hovering back), and while a film fills
   the screen, moving the mouse shows a ✕ that works as Back.
 

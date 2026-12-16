@@ -1220,14 +1220,25 @@
   // (as if it had moved there), then the click itself goes through and selects it.
   var HOVER = ['mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'mousemove', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave', 'pointermove'];
   function ours(el) { return !!(el && el.closest && el.closest('#dinbox-close')); }
+  var hoverAt = null;   // where the portal last heard the pointer was (a click or the wheel); null once it moves
   HOVER.forEach(function (type) {
     window.addEventListener(type, function (e) {
-      if (type === 'mousemove') { cursorIdle(); pointerMoved(); }
+      if (type === 'mousemove') { cursorIdle(); pointerMoved(); if (e.isTrusted && hoverAt && (Math.abs(e.clientX - hoverAt.x) > 2 || Math.abs(e.clientY - hoverAt.y) > 2)) hoverAt = null; }
       if (e.isTrusted && !prefs.hover && !ours(e.target)) e.stopImmediatePropagation();
     }, true);
   });
   window.addEventListener('pointerdown', function (e) {
     if (!e.isTrusted || prefs.hover || ours(e.target) || e.button !== 0) return;
+    hoverOver(e);
+  }, true);
+  // The wheel scrolls the part of the portal under the pointer (the portal turns it into up/down in the part
+  // it last saw the pointer over): the first turn after the pointer moved tells the portal where it is.
+  window.addEventListener('wheel', function (e) {
+    if (!e.isTrusted || prefs.hover || ours(e.target) || hoverAt) return;
+    hoverOver(e);
+  }, { capture: true, passive: true });
+  function hoverOver(e) {
+    hoverAt = { x: e.clientX, y: e.clientY };
     var t = e.target, o = { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY };
     var chain = [];
     for (var n = t; n && n.nodeType === 1; n = n.parentElement) chain.unshift(n);
@@ -1236,7 +1247,7 @@
       chain.forEach(function (n) { n.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false, cancelable: false, view: window, clientX: e.clientX, clientY: e.clientY })); });
       t.dispatchEvent(new MouseEvent('mousemove', o));
     } catch (x) { }
-  }, true);
+  }
 
   // ------------------------------------------------------------------ a close button over the film
 

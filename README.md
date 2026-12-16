@@ -44,7 +44,7 @@ același cont ca pe TV box**, pe tot ecranul PC-ului. Nu mai instalezi nimic: ni
   fundal și retrimite apelurile respinse ale portalului, ca portalul să nu se oprească cu „The authorization
   key has expired”.
 * **Se actualizează singur** din versiunile publicate ale acestui proiect (vezi [Actualizări](#actualizări)).
-* **Tastatura e telecomanda** (vezi tabelul de mai jos). Cu mouse-ul, un clic alege și clicul dreapta
+* **Tastatura e telecomanda** (vezi tabelul de mai jos). Cu mouse-ul, un clic alege, rotița derulează partea de sub cursor și clicul dreapta
   înseamnă Înapoi (simpla trecere cu mouse-ul nu mută selecția; `mousehover=1` în `settings.txt` o aduce
   înapoi), iar cât un film umple ecranul, mișcarea mouse-ului arată un ✕ care e tot Înapoi.
 
