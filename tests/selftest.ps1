@@ -1,4 +1,4 @@
-<#
+﻿<#
 Dinbox.exe's self-test on Windows: makes test videos with ffmpeg, serves them on 127.0.0.1 (tests\serve.py) and runs
   Dinbox.exe --selftest "https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/" <out>
 The page plays the portal's part (DeviceInfo, settings, keys, HLS, MPEG-TS, MPEG-2 through VLC, VLC chosen) from
@@ -36,7 +36,12 @@ $server = Start-Process -FilePath python -ArgumentList @("`"$(Join-Path $PSScrip
 try {
     Start-Sleep -Seconds 2
     $log = Join-Path $env:LOCALAPPDATA 'DinboxWindows\dinbox.log'
-    if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
+    # A log as Dinbox 0.2.0-0.2.2 left it: the saved settings and a stream token must go, the rest stays.
+    New-Item -ItemType Directory -Path (Split-Path $log) -Force | Out-Null
+    Set-Content -LiteralPath $log -Encoding UTF8 -Value @(
+        '2026-01-01 00:00:00.000 page: CallSub _settingsset("settings", "%7B%22password%22%3A%22selftest-secret-old%22%7D")',
+        '2026-01-01 00:00:00.001 page: play hls: http://example.invalid/live/index.m3u8?token=selftest-token-old',
+        '2026-01-01 00:00:00.002 an old line that stays')
     Write-Host "Running $Exe --selftest ..."
     $p = Start-Process -FilePath $Exe -ArgumentList @('--selftest', '"https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/"', "`"$Out`"") -PassThru
     if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Dinbox.exe --selftest did not finish in 5 minutes.' }
@@ -51,7 +56,10 @@ $logCopy = Join-Path $Out 'dinbox.log'
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'selftest-secret|selftest-token' -Quiet)) {
     Write-Host 'FAIL The log holds a saved setting or a stream token'
     if ($code -eq 0) { $code = 1 }
-} else { Write-Host 'PASS The log holds no saved settings or stream tokens' }
+} elseif ((Test-Path -LiteralPath $logCopy) -and -not (Select-String -LiteralPath $logCopy -Pattern 'an old line that stays' -SimpleMatch -Quiet)) {
+    Write-Host 'FAIL Cleaning the old log removed too much'
+    if ($code -eq 0) { $code = 1 }
+} else { Write-Host 'PASS The log holds no saved settings or stream tokens, old entries included' }
 
 $reportFile = Join-Path $Out 'report.json'
 if (Test-Path -LiteralPath $reportFile) {
