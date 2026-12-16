@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.6-beta / included in 0.2.6-beta |
 | 0.2.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.5-beta / included in 0.2.5-beta |
 | 0.2.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.4-beta / included in 0.2.4-beta |
 | 0.2.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | filmele porneau întinse; jurnalul conținea parola / VOD started stretched; the log held the password |
@@ -27,6 +28,24 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.6-beta
+
+**Română**
+
+* **VLC decodează pe placa video** (Direct3D 11 sau DXVA2) când se poate. Playerul browserului o face
+  deja de la sine.
+* `dinbox.log` notează placa video și ce are voie browserul să facă pe ea (decodare video, compunerea
+  imaginii) și ce decodor a ales VLC, ca să vedem de unde vin sacadările.
+
+**English**
+
+* **VLC decodes on the graphics card** (Direct3D 11 or DXVA2) when it can. The browser player already does
+  so by itself.
+* `dinbox.log` records the graphics card and what the browser may do with it (video decoding, compositing),
+  and which decoder VLC picked, to see where stutter comes from.
 
 ---
 

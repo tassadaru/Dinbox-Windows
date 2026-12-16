@@ -321,6 +321,22 @@ class MainForm : Form {
      errors.DevToolsProtocolEventReceived+=(s,e)=>Log("media error: "+(e.ParameterObjectAsJson.Length>400?e.ParameterObjectAsJson.Substring(0,400):e.ParameterObjectAsJson));
      await Core.CallDevToolsProtocolMethodAsync("Media.enable","{}");
    }catch(Exception e){Log("media log: "+e.Message);}
+   // The graphics card the browser runs on and what it may do with it (video decoding, compositing).
+   try{
+     var info=new JavaScriptSerializer{MaxJsonLength=int.MaxValue}.Deserialize<Dictionary<string,object>>(await Core.CallDevToolsProtocolMethodAsync("SystemInfo.getInfo","{}"));
+     var gpu=info["gpu"] as IDictionary<string,object>;
+     var parts=new List<string>();
+     foreach(var d in (gpu["devices"] as IEnumerable)??new object[0]){
+       var dev=d as IDictionary<string,object>;
+       if(dev!=null)parts.Add(Convert.ToString(dev["deviceString"])+" (driver "+Convert.ToString(dev.ContainsKey("driverVersion")?dev["driverVersion"]:"?")+")");
+     }
+     var status=gpu.ContainsKey("featureStatus")?gpu["featureStatus"] as IDictionary<string,object>:null;
+     if(status!=null)foreach(var k in new[]{"video_decode","gpu_compositing","rasterization","webgl","direct_rendering_display_compositor"})
+       if(status.ContainsKey(k))parts.Add(k+"="+status[k]);
+     var decode=gpu.ContainsKey("videoDecoding")?gpu["videoDecoding"] as ICollection:null;
+     if(decode!=null)parts.Add(decode.Count+" hardware video profiles");
+     Log("gpu: "+string.Join(", ",parts));
+   }catch(Exception e){Log("gpu info: "+e.Message);}
  }
 
  void Folded(bool minimized){

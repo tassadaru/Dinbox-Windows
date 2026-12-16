@@ -42,12 +42,15 @@ sealed class Vlc : IDisposable {
  [DllImport(lib,CallingConvention=C)] static extern void libvlc_track_description_list_release(IntPtr list);
  [DllImport(lib,CallingConvention=C)] static extern void libvlc_video_set_callbacks(IntPtr player,LockCb lockCb,UnlockCb unlockCb,DisplayCb displayCb,IntPtr opaque);
  [DllImport(lib,CallingConvention=C)] static extern void libvlc_video_set_format_callbacks(IntPtr player,FormatCb setup,CleanupCb cleanup);
+ [DllImport(lib,CallingConvention=C)] static extern void libvlc_log_set(IntPtr instance,LogCb cb,IntPtr data);
+ [DllImport(lib,CallingConvention=C)] static extern void libvlc_log_get_context(IntPtr ctx,out IntPtr module,out IntPtr file,out uint line);
 
  [UnmanagedFunctionPointer(C)] delegate IntPtr LockCb(IntPtr opaque,IntPtr planes);
  [UnmanagedFunctionPointer(C)] delegate void UnlockCb(IntPtr opaque,IntPtr picture,IntPtr planes);
  [UnmanagedFunctionPointer(C)] delegate void DisplayCb(IntPtr opaque,IntPtr picture);
  [UnmanagedFunctionPointer(C)] delegate uint FormatCb(ref IntPtr opaque,IntPtr chroma,ref uint width,ref uint height,IntPtr pitches,IntPtr lines);
  [UnmanagedFunctionPointer(C)] delegate void CleanupCb(IntPtr opaque);
+ [UnmanagedFunctionPointer(C)] delegate void LogCb(IntPtr data,int level,IntPtr ctx,IntPtr fmt,IntPtr args);
 
  // libVLC states
  const int Playing=3,Stopped=5,Ended=6,Error=7;
@@ -59,7 +62,8 @@ sealed class Vlc : IDisposable {
  readonly CoreWebView2Environment env;
  readonly Action<string,int,Dictionary<string,object>> events;
  readonly IntPtr instance,player;
- readonly LockCb lockCb;readonly UnlockCb unlockCb;readonly DisplayCb displayCb;readonly FormatCb formatCb;readonly CleanupCb cleanupCb;   // kept alive for libVLC
+ readonly LockCb lockCb;readonly UnlockCb unlockCb;readonly DisplayCb displayCb;readonly FormatCb formatCb;readonly CleanupCb cleanupCb;readonly LogCb logCb;   // kept alive for libVLC
+ readonly HashSet<string> vlcSaid=new HashSet<string>();
  readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=250};
  readonly object sync=new object();
  readonly List<Frames> retired=new List<Frames>();
@@ -81,10 +85,13 @@ sealed class Vlc : IDisposable {
    string path=Path.Combine(folder,lib);
    if(!File.Exists(path))throw new FileNotFoundException("libvlc.dll isn't in "+folder);
    if(LoadLibraryEx(path,IntPtr.Zero,0x1100)==IntPtr.Zero)throw new Exception("libvlc.dll didn't load (Windows error "+Marshal.GetLastWin32Error()+")");
-   var args=new[]{"--ignore-config","--no-video-title-show","--no-snapshot-preview","--no-stats","--no-osd","--no-sub-autodetect-file"};
+   // Decoding on the graphics card when it can (Direct3D 11, else DXVA2), the picture copied back for the page.
+   var args=new[]{"--ignore-config","--no-video-title-show","--no-snapshot-preview","--no-stats","--no-osd","--no-sub-autodetect-file","--avcodec-hw=any"};
    instance=libvlc_new(args.Length,args);
    if(instance==IntPtr.Zero)instance=libvlc_new(0,null);
    if(instance==IntPtr.Zero)throw new Exception("libVLC didn't start");
+   logCb=OnVlcLog;
+   libvlc_log_set(instance,logCb,IntPtr.Zero);
    player=libvlc_media_player_new(instance);
    lockCb=OnLock;unlockCb=OnUnlock;displayCb=OnDisplay;formatCb=OnFormat;cleanupCb=OnCleanup;
    libvlc_video_set_format_callbacks(player,formatCb,cleanupCb);
@@ -217,6 +224,60 @@ sealed class Vlc : IDisposable {
    }
    if(list!=IntPtr.Zero)libvlc_track_description_list_release(list);
    return result;
+ }
+
+ // ---- VLC's own log: only what it says about decoding (hardware or not) and errors, each line once.
+ void OnVlcLog(IntPtr data,int level,IntPtr ctx,IntPtr fmt,IntPtr args){
+   try{
+     if(level<2||fmt==IntPtr.Zero)return;   // notices, warnings and errors only
+     string template=Utf8(fmt);
+     bool decoding=template.IndexOf("hardware",StringComparison.OrdinalIgnoreCase)>=0||template.IndexOf("decoder",StringComparison.OrdinalIgnoreCase)>=0;
+     if(!decoding&&level<4)return;
+     IntPtr module,file;
+     uint line;
+     libvlc_log_get_context(ctx,out module,out file,out line);
+     string text=(Utf8(module)??"vlc")+": "+Format(template,args);
+     lock(vlcSaid){if(vlcSaid.Count>200||!vlcSaid.Add(text))return;}
+     Log("VLC says "+text);
+   }catch(Exception){}
+ }
+
+ // printf-style formatting of a VLC message from its va_list (on 64-bit Windows, a list of 8-byte slots).
+ static string Format(string template,IntPtr args){
+   var sb=new StringBuilder();
+   int slot=0;
+   for(int i=0;i<template.Length;i++){
+     char c=template[i];
+     if(c!='%'){sb.Append(c);continue;}
+     if(i+1<template.Length&&template[i+1]=='%'){sb.Append('%');i++;continue;}
+     int j=i+1;
+     while(j<template.Length&&"-+ #0".IndexOf(template[j])>=0)j++;
+     while(j<template.Length&&(char.IsDigit(template[j])||template[j]=='*'||template[j]=='.')){if(template[j]=='*')slot++;j++;}
+     while(j<template.Length&&"hlLqjztI0123456789".IndexOf(template[j])>=0)j++;   // sizes, including I64
+     if(j>=template.Length)break;
+     char conv=template[j];
+     IntPtr a=Marshal.ReadIntPtr(args,8*slot++);
+     switch(conv){
+       case 's':{   // honours a precision such as %4.4s (codec names, not NUL-terminated)
+         var pm=System.Text.RegularExpressions.Regex.Match(template.Substring(i,j-i),@"\.(\d+)");
+         int max=pm.Success?int.Parse(pm.Groups[1].Value):256;
+         if(a==IntPtr.Zero){sb.Append("(null)");break;}
+         var bytes=new List<byte>();
+         for(int k=0;k<max;k++){byte b=Marshal.ReadByte(a,k);if(b==0)break;bytes.Add(b);}
+         sb.Append(Encoding.UTF8.GetString(bytes.ToArray()));
+         break;
+       }
+       case 'd': case 'i': sb.Append(template.Substring(i,j-i).IndexOf('l')>=0||template.Substring(i,j-i).IndexOf("I64")>=0||template.Substring(i,j-i).IndexOf('z')>=0||template.Substring(i,j-i).IndexOf('j')>=0?a.ToInt64().ToString():((int)a.ToInt64()).ToString()); break;
+       case 'u': case 'x': case 'X': case 'o': case 'c': case 'p':
+         sb.Append(conv=='c'?((char)(a.ToInt64()&0xff)).ToString():conv=='x'||conv=='X'||conv=='p'?"0x"+a.ToInt64().ToString("x"):((ulong)a.ToInt64()).ToString());
+         break;
+       case 'f': case 'g': case 'e': case 'F': case 'G': case 'E':
+         sb.Append(BitConverter.Int64BitsToDouble(a.ToInt64()).ToString("0.###",CultureInfo.InvariantCulture)); break;
+       default: sb.Append('?'); break;
+     }
+     i=j;
+   }
+   return sb.ToString();
  }
 
  // ---- picture callbacks (VLC's threads)

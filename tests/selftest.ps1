@@ -72,7 +72,7 @@ if ($rows.Count -ge 2 -and $withPage.Count -ge 1) { Write-Host "PASS Memory is r
 else { Write-Host "FAIL Memory is recorded: $($rows.Count) rows, $($withPage.Count) with page values"; if ($code -eq 0) { $code = 1 } }
 
 # For information: the decoder the browser picked and the smoothness figures.
-if (Test-Path -LiteralPath $logCopy) { Select-String -LiteralPath $logCopy -Pattern ' media' | Select-Object -First 8 | ForEach-Object { Write-Host "INFO $($_.Line)" } }
+if (Test-Path -LiteralPath $logCopy) { Select-String -LiteralPath $logCopy -Pattern ' media|gpu|VLC says' | Select-Object -First 14 | ForEach-Object { Write-Host "INFO $($_.Line)" } }
 $withFrames = @($rows | Where-Object { $_.decoded_frames })
 if ($withFrames.Count) { $f = $withFrames[-1]; Write-Host "INFO smoothness: film $($f.video_fps) fps, screen $($f.screen_hz) Hz, decoded $($f.decoded_frames), dropped $($f.dropped_frames), late $($f.late_frames)" }
 
