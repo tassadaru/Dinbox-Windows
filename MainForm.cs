@@ -56,11 +56,11 @@ class MainForm : Form {
    portalDomain=Uri.TryCreate(portalUrl,UriKind.Absolute,out u)?Domain(u.Host):"";
    Load+=async delegate{await Init();};
    Shown+=delegate{if(!Program.Opt.Windowed&&Program.Setting("fullscreen")!="0")SetFullscreen(true);};
-   Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);LayoutPage();};
+   Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);LayoutPage();RateForWindow();};
    DpiChanged+=delegate{LayoutPage();};
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
    if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
-   FormClosing+=delegate{if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
+   FormClosing+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -133,7 +133,7 @@ class MainForm : Form {
      Log("portal "+portalUrl+", browser "+s.UserAgent+", player "+Bridge.Player);
      status.Text="Opening Dinbox…";
      Core.Navigate(portalUrl);
-     if(selfTest)StartSelfTestTimer();
+     if(selfTest){Log("rate choice test: "+DisplayRate.SelfCheck());StartSelfTestTimer();}
      else{
        var t=new Timer{Interval=8000};   // VLC is ready before it's needed
        t.Tick+=delegate{t.Dispose();Bridge.PrepareVlcSoon();};
@@ -333,33 +333,47 @@ class MainForm : Form {
    LogScreenModes();
  }
 
- // The refresh rates this screen offers at its current resolution: films (24/25 fps) play evenly only when
- // the rate is a multiple of theirs (48, 72, 120, 144 Hz for 24; 50, 100 Hz for 25).
- [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
- struct DevMode {
-   [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string dmDeviceName;
-   public short dmSpecVersion,dmDriverVersion,dmSize,dmDriverExtra;
-   public int dmFields,dmPositionX,dmPositionY,dmDisplayOrientation,dmDisplayFixedOutput;
-   public short dmColor,dmDuplex,dmYResolution,dmTTOption,dmCollate;
-   [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string dmFormName;
-   public short dmLogPixels;
-   public int dmBitsPerPel,dmPelsWidth,dmPelsHeight,dmDisplayFlags,dmDisplayFrequency,dmICMMethod,dmICMIntent,dmMediaType,dmDitherType,dmReserved1,dmReserved2,dmPanningWidth,dmPanningHeight;
- }
- [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string device,int mode,ref DevMode devMode);
-
+ // The refresh rates this screen offers at its current resolution (see DisplayRate).
  void LogScreenModes(){
    try{
      string device=Screen.FromControl(this).DeviceName;
-     var now=new DevMode{dmSize=(short)Marshal.SizeOf(typeof(DevMode))};
-     if(!EnumDisplaySettings(device,-1,ref now))return;
-     var rates=new SortedSet<int>();
-     for(int i=0;;i++){
-       var m=new DevMode{dmSize=(short)Marshal.SizeOf(typeof(DevMode))};
-       if(!EnumDisplaySettings(device,i,ref m))break;
-       if(m.dmPelsWidth==now.dmPelsWidth&&m.dmPelsHeight==now.dmPelsHeight&&m.dmDisplayFrequency>1)rates.Add(m.dmDisplayFrequency);
-     }
+     DisplayRate.DevMode now;
+     if(!DisplayRate.Current(device,out now))return;
+     var rates=DisplayRate.Modes(device).Select(m=>m.dmDisplayFrequency).Distinct().OrderBy(r=>r);
      Log("screen "+device+": "+now.dmPelsWidth+"x"+now.dmPelsHeight+" at "+now.dmDisplayFrequency+" Hz; offers "+string.Join(", ",rates)+" Hz");
    }catch(Exception e){Log("screen modes: "+e.Message);}
+ }
+
+ // ---- the screen's refresh rate follows the film while Dinbox covers the screen (full screen or maximised)
+ static bool MatchRate{get{return Program.Setting("matchrate")!="0";}}
+ bool Covering{get{return fullscreen||WindowState==FormWindowState.Maximized;}}
+ double filmFps;
+ Timer idle;
+
+ internal void FilmRate(double fps){
+   filmFps=fps;
+   if(idle!=null)idle.Stop();
+   if(!MatchRate||!Covering||selfTest||fps<=0)return;
+   string device=Screen.FromControl(this).DeviceName;
+   Task.Run(()=>DisplayRate.Match(device,fps));
+ }
+
+ // Nothing playing: the screen goes back to normal after 20 s (not between two channels).
+ internal void PlaybackIdle(){
+   filmFps=0;
+   if(!DisplayRate.Changed)return;
+   if(idle==null){
+     idle=new Timer{Interval=20000};
+     idle.Tick+=delegate{idle.Stop();if(filmFps==0)Task.Run(()=>DisplayRate.Restore());};
+   }
+   idle.Stop();
+   idle.Start();
+ }
+
+ // After a change of window state: back to normal when Dinbox no longer covers the screen, the film's rate again when it does.
+ void RateForWindow(){
+   if(WindowState==FormWindowState.Minimized||!Covering){if(DisplayRate.Changed)Task.Run(()=>DisplayRate.Restore());}
+   else if(filmFps>0&&MatchRate)FilmRate(filmFps);
  }
 
  void Folded(bool minimized){
@@ -435,6 +449,11 @@ class MainForm : Form {
    players.DropDownItems.Add(item("VLC only",player=="vlc",()=>Bridge.SetPlayer("vlc")));
    menu.Items.Add(item("Full screen\tF11",fullscreen,()=>SetFullscreen(!fullscreen)));
    menu.Items.Add(players);
+   menu.Items.Add(item("Match the screen to the film (23/24/50 Hz)",MatchRate,()=>{
+     Program.Save("matchrate",MatchRate?"0":"1");
+     Log("match the screen to the film: "+(MatchRate?"on":"off"));
+     if(MatchRate)RateForWindow();else Task.Run(()=>DisplayRate.Restore());
+   }));
    menu.Items.Add(item("Reload Dinbox\tCtrl+R",false,ReloadPortal));
    menu.Items.Add(new ToolStripSeparator());
    menu.Items.Add(item("Open the log folder",false,()=>Native.Open(Program.DataDir)));

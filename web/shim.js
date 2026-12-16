@@ -246,6 +246,7 @@
     stopAll(false);
     url = url == null ? '' : String(url);
     if (!url) return;
+    newStream();
     var my = { gen: ++gen, url: url, engine: null, list: [], started: false, buffering: true, recovered: false, timer: 0, dur: 0, pos: 0, posAt: 0, paused: false, tried: [] };
     cur = my;
     ensureLayer();
@@ -387,7 +388,8 @@
   // screen clearly longer than the film's frame time), the film's frame rate and the screen's refresh rate.
   // holds: how many screen refreshes each film frame stayed up. A 24 fps film on a 60 Hz screen alternates
   // 2 and 3 (even); anything else (1, or 4 and more) is an uneven frame, which shows as stutter.
-  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0 };
+  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0, counted: 0, posted: 0 };
+  function newStream() { smooth.fps = 0; smooth.counted = 0; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
     video.requestVideoFrameCallback(function frame(now, md) {
@@ -406,6 +408,11 @@
         }
       }
       smooth.last = now; smooth.lastMedia = md.mediaTime;
+      // The film's frame rate, once steady (2 s of frames), so that Dinbox.exe can match the screen to it.
+      if (cur && cur.engine !== 'vlc' && smooth.fps && ++smooth.counted >= 48 && Math.abs(smooth.fps - smooth.posted) / smooth.fps > 0.01) {
+        smooth.posted = smooth.fps;
+        post({ t: 'fps', fps: Math.round(smooth.fps * 1000) / 1000, engine: cur.engine });
+      }
       video.requestVideoFrameCallback(frame);
     });
   }
@@ -482,6 +489,7 @@
     }
     if (box) { showEl('none'); showLayer(false); }
     if (report && my) log('stopped');
+    if (my) post({ t: 'idle' });   // nothing playing (Dinbox.exe may put the screen's refresh rate back)
   }
 
   function play() {

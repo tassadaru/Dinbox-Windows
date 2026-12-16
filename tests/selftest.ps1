@@ -71,8 +71,12 @@ $withPage = @($rows | Where-Object { $_.page_js_mb -and $_.page_dom_nodes })
 if ($rows.Count -ge 2 -and $withPage.Count -ge 1) { Write-Host "PASS Memory is recorded: $($rows.Count) rows, last: Dinbox $($rows[-1].dinbox_private_mb) MB, WebView2 $($rows[-1].webview2_total_mb) MB, page JS $($withPage[-1].page_js_mb) MB" }
 else { Write-Host "FAIL Memory is recorded: $($rows.Count) rows, $($withPage.Count) with page values"; if ($code -eq 0) { $code = 1 } }
 
+# The choice of refresh rate for typical screens (switching itself needs a real screen).
+if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'rate choice test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The screen rate chosen for films' }
+else { Write-Host "FAIL The screen rate chosen for films: $((Select-String -LiteralPath $logCopy -Pattern 'rate choice test' -SimpleMatch | Select-Object -First 1).Line)"; if ($code -eq 0) { $code = 1 } }
+
 # For information: the decoder the browser picked and the smoothness figures.
-if (Test-Path -LiteralPath $logCopy) { Select-String -LiteralPath $logCopy -Pattern ' media|gpu|screen |VLC says' | Select-Object -First 14 | ForEach-Object { Write-Host "INFO $($_.Line)" } }
+if (Test-Path -LiteralPath $logCopy) { Select-String -LiteralPath $logCopy -Pattern ' media|gpu|screen |VLC says|film frame rate|film ' | Select-Object -First 14 | ForEach-Object { Write-Host "INFO $($_.Line)" } }
 $withFrames = @($rows | Where-Object { $_.decoded_frames })
 if ($withFrames.Count) { $f = $withFrames[-1]; Write-Host "INFO smoothness: film $($f.video_fps) fps, screen $($f.screen_hz) Hz, decoded $($f.decoded_frames), dropped $($f.dropped_frames), late $($f.late_frames), held for 1/2/3/4+ refreshes $($f.frame_holds), uneven $($f.uneven_frames)" }
 

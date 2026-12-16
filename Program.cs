@@ -106,7 +106,7 @@ static class Program {
    Application.EnableVisualStyles();
    Application.SetCompatibleTextRenderingDefault(false);
    Application.ThreadException+=(s,e)=>Log("UI error: "+e.Exception);
-   AppDomain.CurrentDomain.UnhandledException+=(s,e)=>Log("Fatal error: "+e.ExceptionObject);
+   AppDomain.CurrentDomain.UnhandledException+=(s,e)=>{Log("Fatal error: "+e.ExceptionObject);DisplayRate.Restore();};
    Log("Dinbox for Windows "+BuildInfo.AppVersion+" on "+Environment.OSVersion+(Environment.Is64BitOperatingSystem?" 64-bit":" 32-bit")+", args: "+string.Join(" ",args));
    bool first=true;
    using(var mutex=Opt.SelfTest==null?new Mutex(true,@"Local\DinboxWindows",out first):null){

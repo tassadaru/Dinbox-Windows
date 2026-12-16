@@ -128,6 +128,7 @@ sealed class Vlc : IDisposable {
    firstFrame=false;
    ticks=tracksReported=0;
    shape=0;
+   reportedFps=0;
    media=libvlc_media_new_location(instance,Utf8(url));
    if(media==IntPtr.Zero){Event("error","msg","VLC can't open this address");return;}
    foreach(var o in new[]{":network-caching=1500",":http-reconnect",":http-user-agent="+userAgent})
@@ -189,10 +190,16 @@ sealed class Vlc : IDisposable {
    if((tracksReported==0&&since>1500)||(tracksReported==1&&since>6000)){tracksReported++;ReportTracks();}
  }
 
+ double reportedFps;
  void ReportShape(){
    uint w,h;
-   double sar;
-   try{if(!TrackShape(out w,out h,out sar))return;}catch(Exception){return;}
+   double sar,fps;
+   try{if(!TrackShape(out w,out h,out sar,out fps))return;}catch(Exception){return;}
+   if(fps>0&&Math.Abs(fps-reportedFps)>0.01){
+     reportedFps=fps;
+     Log("VLC: film frame rate "+fps.ToString("0.###",CultureInfo.InvariantCulture)+" fps");
+     ui.FilmRate(fps);
+   }
    if(sar<0.25||sar>4)sar=1;
    double dar=w*sar/h;
    if(shape>0&&Math.Abs(dar/shape-1)<0.01)return;
@@ -285,9 +292,10 @@ sealed class Vlc : IDisposable {
  // The video's visible size and sample aspect ratio from VLC's track list (known shortly after the first picture).
  // VLC's picture buffer can include the decoder's padding (1280x736 for 1280x720 H.264) and SD channels have
  // non-square pixels (720x576 shown as 16:9), so the page draws the canvas with this shape.
- bool TrackShape(out uint width,out uint height,out double sar){
+ bool TrackShape(out uint width,out uint height,out double sar,out double fps){
    width=height=0;
    sar=1;
+   fps=0;
    IntPtr m=media,tracks;
    if(m==IntPtr.Zero)return false;
    uint n=libvlc_media_tracks_get(m,out tracks);
@@ -300,6 +308,8 @@ sealed class Vlc : IDisposable {
        width=(uint)Marshal.ReadInt32(v,4);
        uint num=(uint)Marshal.ReadInt32(v,8),den=(uint)Marshal.ReadInt32(v,12);
        if(num>0&&den>0)sar=(double)num/den;
+       uint rateNum=(uint)Marshal.ReadInt32(v,16),rateDen=(uint)Marshal.ReadInt32(v,20);   // i_frame_rate_num/den
+       if(rateNum>0&&rateDen>0)fps=(double)rateNum/rateDen;
        return width>0&&height>0;
      }
    }finally{if(n>0)libvlc_media_tracks_release(tracks,n);}

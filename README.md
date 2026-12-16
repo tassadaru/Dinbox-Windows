@@ -24,6 +24,9 @@ the TV box**, full screen on the PC. Nothing else to install: no Android emulato
 * The portal is a fixed 1280×720 page, which the TV box enlarges to the screen. Dinbox does the same: it
   **enlarges the portal to fill the window** (normal, maximised or full screen), with black bars if the
   window isn't 16:9. `scale=0` in `settings.txt` turns this off.
+* **Smooth films, as on a TV box:** while something plays full screen or maximised, Dinbox switches the screen
+  to the film's rate when the screen offers it (23.976 Hz for most films, 50 Hz for 25 fps channels), so every
+  frame stays up for the same number of refreshes, and puts it back afterwards (F12 to turn it off).
 * The **keyboard is the remote control** (see the table below); the mouse works too.
 
 ## Download
@@ -76,7 +79,7 @@ The file is unsigned, so Windows may say *"Windows protected your PC"*: press **
 All in `%LOCALAPPDATA%\DinboxWindows`:
 
 * `WebView2\`: the portal's sign-in and data (like a browser profile).
-* `settings.txt`: full screen, player, volume, the portal's page size (`viewport`), and this PC's device identity for the portal
+* `settings.txt`: full screen, player, volume, matching the screen to the film (`matchrate`), the portal's page size (`viewport`), and this PC's device identity for the portal
   (`device.id`, `device.serial`, `device.mac`). The identity is made up at random on the first start and
   then kept, so the portal always sees the same device; the PC's real MAC address is never sent.
 * `portal-settings.json`: what the portal saves on the "box" (its SettingsSet/SettingsGet).

@@ -100,6 +100,12 @@ class Bridge {
      case "failed": Log("couldn't play "+Program.SafeUrl(S(m,"url"))+": "+S(m,"reason")); break;
      case "selftest": form.SelfTestMessage(m); break;
      case "memory": if(form.Memory!=null)form.Memory.PlayerState(m); break;
+     case "fps":{
+       double fps;
+       if(double.TryParse(S(m,"fps"),NumberStyles.Float,CultureInfo.InvariantCulture,out fps)){Log("film frame rate "+fps.ToString("0.###",CultureInfo.InvariantCulture)+" fps ("+S(m,"engine")+")");form.FilmRate(fps);}
+       break;
+     }
+     case "idle": form.PlaybackIdle(); break;
    }
  }
 

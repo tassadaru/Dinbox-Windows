@@ -98,6 +98,9 @@ volum ale tastaturii sau pictograma de difuzor).
     pe **VLC**, care e inclus în Dinbox. Prima dată când e nevoie de VLC, pregătirea durează câteva secunde.
   * **Browser player only** (*Doar playerul browserului*).
   * **VLC only** (*Doar VLC*): toate canalele prin VLC. Încearcă-l dacă un canal sacadează sau nu are sunet.
+* **Match the screen to the film** (*Potrivește ecranul cu filmul*): cât rulează ceva pe tot ecranul sau în
+  fereastra mărită, ecranul trece pe frecvența filmului (de exemplu 23,976 Hz), ca mișcarea să fie fluentă.
+  Ecranul se întunecă o clipă la schimbare. Pornit din start.
 * **Reload Dinbox** (*Reîncarcă Dinbox*).
 * **Open the log folder** (*Deschide dosarul cu jurnalul*): acolo e `dinbox.log`, util când ceri ajutor.
 * **About Dinbox for Windows** (*Despre*): versiunea și codul acestui dispozitiv.
@@ -149,7 +152,7 @@ cu traducerea alături.
 |---|---|
 | Un canal rămâne negru sau dă eroare | Dinbox încearcă singur și VLC. Dacă tot nu merge: **F12 → Player → VLC only**, apoi deschide canalul din nou. Dacă merge pe TV box, dar nu în Dinbox, [cere ajutor](#cum-ceri-ajutor) cu `dinbox.log` și numele canalului. |
 | Imagine fără sunet sau sunet fără imagine | **F12 → Player → VLC only**. |
-| Imaginea sacadează | **F12 → Player**: încearcă cealaltă variantă (*VLC only* sau *Automatic*). Închide alte programe grele. |
+| Imaginea sacadează (mișcarea nu e fluentă) | Folosește **Dinbox 0.2.7-beta** sau mai nou, pe tot ecranul (**F11**) sau cu fereastra mărită: ecranul trece pe frecvența filmului (de exemplu 23,976 Hz), dacă o oferă. Verifică în **F12** că **Match the screen to the film** e bifat. |
 | Imaginea e turtită sau tăiată | Dinbox pornește cu forma „Potrivit” (Fit). Altă formă se alege din setările portalului (potrivit / mărit / întins / 16:9 / 4:3). |
 | Portalul e mic, într-un colț al ferestrei | Folosește **Dinbox 0.2.2-beta** sau mai nou: portalul se mărește cu fereastra. Benzile negre de pe margini sunt normale când fereastra nu are forma 16:9. |
 | Sunetul e prea încet | Volumul Windows (tastele de volum sau pictograma de difuzor). |
@@ -168,7 +171,7 @@ Deschide o problemă (*issue*) la
 
 1. Fișierul **`dinbox.log`** (și `dinbox.old.log`, dacă există): **F12 → Open the log folder**, sau
    **Windows + R**, scrie `%LOCALAPPDATA%\DinboxWindows`, apasă **Enter** și atașează-le de acolo.
-2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.3-beta*) și versiunea de Windows
+2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.7-beta*) și versiunea de Windows
    (*Settings → System → About*).
 3. Ce ai făcut, ce canal și ce mesaj ai văzut (o captură de ecran ajută: **Windows + Shift + S**).
 

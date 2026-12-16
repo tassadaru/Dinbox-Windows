@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.7-beta / included in 0.2.7-beta |
 | 0.2.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.6-beta / included in 0.2.6-beta |
 | 0.2.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.5-beta / included in 0.2.5-beta |
 | 0.2.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.4-beta / included in 0.2.4-beta |
@@ -28,6 +29,28 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.7-beta
+
+**Română**
+
+* **Filmele rulează fluent: ecranul trece pe frecvența filmului**, ca la un TV box. Un film de 23,976
+  cadre/s pe un ecran de 60 Hz trebuie să țină cadrele pe rând 2 și 3 reîmprospătări, iar mișcarea pare
+  sacadată. Cât Dinbox e pe tot ecranul sau mărit și rulează ceva, ecranul trece pe 23,976 Hz pentru filme
+  (un cadru la fiecare reîmprospătare), pe 50 Hz pentru canalele de 25 cadre/s etc., dacă ecranul le
+  oferă. Ecranul se întunecă o clipă la schimbare. Revine la normal la 20 s după ce oprești redarea, când
+  ieși de pe tot ecranul sau când închizi Dinbox. Se poate opri din **F12 → Match the screen to the film**.
+
+**English**
+
+* **Films play smoothly: the screen switches to the film's rate**, as a TV box does. A 23.976 fps film on a
+  60 Hz screen has to hold its frames alternately for 2 and 3 refreshes, and motion looks jerky. While
+  Dinbox is full screen or maximised and something plays, the screen switches to 23.976 Hz for films (one
+  frame per refresh), to 50 Hz for 25 fps channels and so on, if the screen offers them. The screen goes
+  dark for a moment when it switches. It goes back to normal 20 s after playback stops, when you leave full
+  screen or when you close Dinbox. It can be turned off in **F12 → Match the screen to the film**.
 
 ---
 
