@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.8-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.8-beta / included in 0.2.8-beta |
 | 0.2.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.7-beta / included in 0.2.7-beta |
 | 0.2.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.6-beta / included in 0.2.6-beta |
 | 0.2.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.5-beta / included in 0.2.5-beta |
@@ -29,6 +30,32 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.8-beta
+
+**Română**
+
+* **Mouse-ul: doar clicul alege.** Trecerea cu mouse-ul peste portal nu mai mută selecția; un clic alege
+  exact ce e sub cursor.
+* **Un buton ✕ peste film:** cât rulează un film sau un canal pe tot ecranul, mișcarea mouse-ului arată un ✕
+  în colțul din dreapta sus. Clic pe el = **Înapoi**, ca pe telecomandă. Butonul și cursorul dispar după
+  3 secunde fără mișcare.
+* **Potrivirea ecranului cu filmul** (din 0.2.7) măsoară acum frecvența filmului fără salturi la pornire și
+  ia în calcul toate modurile ecranului la rezoluția curentă, indiferent de adâncimea de culoare. În 0.2.7
+  ecranul nu se schimba.
+
+**English**
+
+* **The mouse: only a click selects.** Moving the mouse over the portal no longer moves the selection; a
+  click selects exactly what's under the pointer.
+* **A ✕ button over the film:** while a film or channel fills the screen, moving the mouse shows a ✕ in the
+  top right corner. Clicking it is **Back**, as on the remote. The button and the pointer disappear after
+  3 seconds without movement.
+* **Matching the screen to the film** (from 0.2.7) now measures the film's rate without jumps at the start and
+  considers every mode the screen lists at the current resolution, whatever the colour depth. In 0.2.7 the
+  screen didn't switch.
 
 ---
 

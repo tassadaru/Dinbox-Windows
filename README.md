@@ -27,7 +27,9 @@ the TV box**, full screen on the PC. Nothing else to install: no Android emulato
 * **Smooth films, as on a TV box:** while something plays full screen or maximised, Dinbox switches the screen
   to the film's rate when the screen offers it (23.976 Hz for most films, 50 Hz for 25 fps channels), so every
   frame stays up for the same number of refreshes, and puts it back afterwards (F12 to turn it off).
-* The **keyboard is the remote control** (see the table below); the mouse works too.
+* The **keyboard is the remote control** (see the table below). With the mouse, a click selects (hovering
+  doesn't move the selection; `mousehover=1` in `settings.txt` brings hovering back), and while a film fills
+  the screen, moving the mouse shows a ✕ that works as Back.
 
 ## Download
 

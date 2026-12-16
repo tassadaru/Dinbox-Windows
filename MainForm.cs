@@ -341,6 +341,7 @@ class MainForm : Form {
      if(!DisplayRate.Current(device,out now))return;
      var rates=DisplayRate.Modes(device).Select(m=>m.dmDisplayFrequency).Distinct().OrderBy(r=>r);
      Log("screen "+device+": "+now.dmPelsWidth+"x"+now.dmPelsHeight+" at "+now.dmDisplayFrequency+" Hz; offers "+string.Join(", ",rates)+" Hz");
+     Log("screen modes: "+DisplayRate.Describe(device));
    }catch(Exception e){Log("screen modes: "+e.Message);}
  }
 

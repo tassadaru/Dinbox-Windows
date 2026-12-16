@@ -85,8 +85,10 @@ Te uiți exact ca pe TV box. Tastatura este telecomanda:
 | **F12** | Meniul Dinbox (vezi mai jos) |
 | **Ctrl+R** sau **F5** | Reîncarcă portalul |
 
-Merge și mouse-ul: clic pe ce vrei, iar butonul „înapoi” al mouse-ului (dacă îl are) este **Înapoi**.
-Pe tot ecranul, cursorul dispare după 3 secunde fără mișcare. Volumul îl schimbi din Windows (tastele de
+Merge și mouse-ul: **un clic alege** ce e sub cursor (simpla trecere cu mouse-ul nu mută selecția), iar
+butonul „înapoi” al mouse-ului (dacă îl are) este **Înapoi**. Cât rulează un film pe tot ecranul, mișcă
+mouse-ul: apare un **✕** în dreapta sus, care te scoate din film (ca **Înapoi**). Cursorul și butonul dispar
+după 3 secunde fără mișcare. Volumul îl schimbi din Windows (tastele de
 volum ale tastaturii sau pictograma de difuzor).
 
 **Meniul Dinbox (F12)**, cu săgețile și Enter:

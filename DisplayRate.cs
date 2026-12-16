@@ -27,6 +27,7 @@ static class DisplayRate {
 
  static readonly object sync=new object();
  static string changedDevice;   // the screen Dinbox switched, until it's put back
+ static string lastStay;
 
  static void Log(string s){Program.Log(s);}
  static DevMode New(){return new DevMode{dmSize=(short)Marshal.SizeOf(typeof(DevMode))};}
@@ -36,18 +37,39 @@ static class DisplayRate {
    return EnumDisplaySettings(device,CurrentSettings,ref mode);
  }
 
- // The (progressive) modes at the current resolution.
- internal static List<DevMode> Modes(string device){
+ // Every mode the screen lists.
+ internal static List<DevMode> AllModes(string device){
    var list=new List<DevMode>();
-   DevMode now;
-   if(!Current(device,out now))return list;
    for(int i=0;;i++){
      var m=New();
      if(!EnumDisplaySettings(device,i,ref m))break;
-     if(m.dmPelsWidth==now.dmPelsWidth&&m.dmPelsHeight==now.dmPelsHeight&&m.dmBitsPerPel==now.dmBitsPerPel&&(m.dmDisplayFlags&Interlaced)==0&&m.dmDisplayFrequency>1)
-       list.Add(m);
+     list.Add(m);
    }
    return list;
+ }
+
+ // The progressive modes at the current resolution, one per refresh rate: the current colour depth when the
+ // screen lists that rate with it, else the deepest one it does.
+ internal static List<DevMode> Modes(string device){
+   DevMode now;
+   if(!Current(device,out now))return new List<DevMode>();
+   return AllModes(device)
+     .Where(m=>m.dmPelsWidth==now.dmPelsWidth&&m.dmPelsHeight==now.dmPelsHeight&&(m.dmDisplayFlags&Interlaced)==0&&m.dmDisplayFrequency>1)
+     .GroupBy(m=>m.dmDisplayFrequency)
+     .Select(g=>g.OrderByDescending(m=>m.dmBitsPerPel==now.dmBitsPerPel).ThenByDescending(m=>m.dmBitsPerPel).First())
+     .OrderBy(m=>m.dmDisplayFrequency).ToList();
+ }
+
+ // For the log: the current mode and everything the screen lists, by resolution.
+ internal static string Describe(string device){
+   DevMode now;
+   if(!Current(device,out now))return device+": no current mode";
+   var groups=AllModes(device)
+     .GroupBy(m=>m.dmPelsWidth+"x"+m.dmPelsHeight)
+     .OrderByDescending(g=>g.First().dmPelsWidth*g.First().dmPelsHeight)
+     .Select(g=>g.Key+" "+string.Join("/",g.Select(m=>m.dmDisplayFrequency+((m.dmDisplayFlags&Interlaced)!=0?"i":"")+(m.dmBitsPerPel!=32?"("+m.dmBitsPerPel+"bit)":"")).Distinct()))
+     .Take(6);
+   return device+" now "+now.dmPelsWidth+"x"+now.dmPelsHeight+" "+now.dmDisplayFrequency+" Hz "+now.dmBitsPerPel+"-bit"+((now.dmDisplayFlags&Interlaced)!=0?" interlaced":"")+"; lists "+string.Join("; ",groups);
  }
 
  // Windows names 23.976, 29.97, 59.94 Hz... as 23, 29, 59.
@@ -89,7 +111,8 @@ static class DisplayRate {
        int target=Choose(modes.Select(m=>m.dmDisplayFrequency),now.dmDisplayFrequency,fps);
        string offered=string.Join(", ",modes.Select(m=>m.dmDisplayFrequency).Distinct().OrderBy(r=>r));
        if(target==0){
-         Log("film "+fps.ToString("0.###",CultureInfo.InvariantCulture)+" fps: screen stays at "+now.dmDisplayFrequency+" Hz (offers "+offered+")");
+         string key=device+"|"+now.dmDisplayFrequency+"|"+Math.Round(fps,1);
+         if(key!=lastStay){lastStay=key;Log("film "+fps.ToString("0.###",CultureInfo.InvariantCulture)+" fps: screen stays at "+now.dmDisplayFrequency+" Hz (offers "+offered+" Hz at this resolution); "+Describe(device));}
          return;
        }
        var mode=modes.First(m=>m.dmDisplayFrequency==target);

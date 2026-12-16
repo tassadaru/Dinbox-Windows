@@ -388,8 +388,8 @@
   // screen clearly longer than the film's frame time), the film's frame rate and the screen's refresh rate.
   // holds: how many screen refreshes each film frame stayed up. A 24 fps film on a 60 Hz screen alternates
   // 2 and 3 (even); anything else (1, or 4 and more) is an uneven frame, which shows as stutter.
-  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0, counted: 0, posted: 0 };
-  function newStream() { smooth.fps = 0; smooth.counted = 0; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
+  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0, durs: [], posted: 0 };
+  function newStream() { smooth.fps = 0; smooth.durs = []; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
     video.requestVideoFrameCallback(function frame(now, md) {
@@ -403,13 +403,18 @@
       if (smooth.last && md.mediaTime > smooth.lastMedia) {
         var shown = now - smooth.last, filmMs = (md.mediaTime - smooth.lastMedia) * 1000;
         if (filmMs < 200) {
-          smooth.fps = smooth.fps ? smooth.fps * 0.95 + 50 / filmMs : 1000 / filmMs;
+          // The film's frame rate: the median frame duration of the last 48 frames (exact for a film,
+          // steady while the stream starts).
+          smooth.durs.push(filmMs);
+          if (smooth.durs.length > 48) smooth.durs.shift();
+          var sorted = smooth.durs.slice().sort(function (a, b) { return a - b; });
+          smooth.fps = 1000 / sorted[sorted.length >> 1];
           if (shown > filmMs * 1.75 + 4) smooth.late++;
         }
       }
       smooth.last = now; smooth.lastMedia = md.mediaTime;
       // The film's frame rate, once steady (2 s of frames), so that Dinbox.exe can match the screen to it.
-      if (cur && cur.engine !== 'vlc' && smooth.fps && ++smooth.counted >= 48 && Math.abs(smooth.fps - smooth.posted) / smooth.fps > 0.01) {
+      if (cur && cur.engine !== 'vlc' && smooth.fps && smooth.durs.length >= 48 && Math.abs(smooth.fps - smooth.posted) / smooth.fps > 0.01) {
         smooth.posted = smooth.fps;
         post({ t: 'fps', fps: Math.round(smooth.fps * 1000) / 1000, engine: cur.engine });
       }
@@ -488,6 +493,7 @@
       else destroyWeb(my);
     }
     if (box) { showEl('none'); showLayer(false); }
+    hideClose();
     if (report && my) log('stopped');
     if (my) post({ t: 'idle' });   // nothing playing (Dinbox.exe may put the screen's refresh rate back)
   }
@@ -801,6 +807,74 @@
     if (e.button === 3) { stop(e); appKey(4); }   // the mouse's back button
   }, true);
 
+  // ------------------------------------------------------------------ mouse: no hover, a click selects
+
+  // The portal moves its selection wherever the pointer passes. Here only a click does: the pointer's own
+  // hover events stay away from the portal, and a click first tells the portal the pointer is over that item
+  // (as if it had moved there), then the click itself goes through and selects it.
+  var HOVER = ['mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'mousemove', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave', 'pointermove'];
+  function ours(el) { return !!(el && el.closest && el.closest('#dinbox-close')); }
+  HOVER.forEach(function (type) {
+    window.addEventListener(type, function (e) {
+      if (type === 'mousemove') { cursorIdle(); pointerMoved(); }
+      if (e.isTrusted && !prefs.hover && !ours(e.target)) e.stopImmediatePropagation();
+    }, true);
+  });
+  window.addEventListener('pointerdown', function (e) {
+    if (!e.isTrusted || prefs.hover || ours(e.target) || e.button !== 0) return;
+    var t = e.target, o = { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY };
+    var chain = [];
+    for (var n = t; n && n.nodeType === 1; n = n.parentElement) chain.unshift(n);
+    try {
+      t.dispatchEvent(new MouseEvent('mouseover', o));
+      chain.forEach(function (n) { n.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false, cancelable: false, view: window, clientX: e.clientX, clientY: e.clientY })); });
+      t.dispatchEvent(new MouseEvent('mousemove', o));
+    } catch (x) { }
+  }, true);
+
+  // ------------------------------------------------------------------ a close button over the film
+
+  // While a film or channel fills the screen, moving the mouse shows a ✕ (top right) that works as Back.
+  var closeBtn = null, closeTimer = 0;
+  function closeButton() {
+    if (closeBtn) { if (!closeBtn.isConnected && document.documentElement) document.documentElement.appendChild(closeBtn); return closeBtn; }
+    if (!document.documentElement) return null;
+    closeBtn = document.createElement('div');
+    closeBtn.id = 'dinbox-close';
+    closeBtn.title = 'Back';
+    closeBtn.setAttribute('role', 'button');
+    closeBtn.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" style="display:block"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>';
+    css(closeBtn, { position: 'fixed', top: '26px', right: '26px', width: '60px', height: '60px', 'border-radius': '50%', background: 'rgba(10,15,25,.62)',
+      border: '2px solid rgba(255,255,255,.55)', display: 'none', 'align-items': 'center', 'justify-content': 'center', 'z-index': '2147483647',
+      cursor: 'pointer', 'pointer-events': 'auto', 'box-sizing': 'border-box', margin: '0', padding: '0', opacity: '1', transform: 'none' });
+    ['pointerdown', 'mousedown', 'mouseup', 'pointerup'].forEach(function (type) {
+      closeBtn.addEventListener(type, function (e) { e.stopPropagation(); e.preventDefault(); }, true);
+    });
+    closeBtn.addEventListener('click', function (e) {
+      e.stopPropagation(); e.preventDefault();
+      hideClose();
+      log('close button: Back');
+      appKey(4);
+    }, true);
+    closeBtn.addEventListener('mouseenter', function () { css(closeBtn, { background: 'rgba(230,90,40,.9)' }); });
+    closeBtn.addEventListener('mouseleave', function () { css(closeBtn, { background: 'rgba(10,15,25,.62)' }); });
+    document.documentElement.appendChild(closeBtn);
+    return closeBtn;
+  }
+  function filmOnScreen() {
+    return !!(cur && cur.started && box && box.style.display !== 'none' && layerStyle.w >= 0.9 && layerStyle.h >= 0.9);
+  }
+  function hideClose() { clearTimeout(closeTimer); if (closeBtn) css(closeBtn, { display: 'none' }); }
+  function pointerMoved() {
+    if (!filmOnScreen()) { hideClose(); return; }
+    var b = closeButton();
+    if (!b) return;
+    css(b, { display: 'flex' });
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () { if (!b.matches(':hover')) hideClose(); else pointerMoved(); }, 3000);
+  }
+  D.closeButton = function () { return closeBtn; };
+
   // The mouse pointer hides after 3 s without movement in full screen.
   var idleTimer = 0, cursorStyle = null, cursorHidden = false;
   function setCursorHidden(hidden) {
@@ -816,9 +890,9 @@
   function cursorIdle() {
     clearTimeout(idleTimer);
     setCursorHidden(false);
-    if (prefs.fullscreen) idleTimer = setTimeout(function () { setCursorHidden(true); }, 3000);
+    if (prefs.fullscreen || filmOnScreen()) idleTimer = setTimeout(function () { setCursorHidden(!(closeBtn && closeBtn.matches(':hover'))); }, 3000);
   }
-  window.addEventListener('mousemove', cursorIdle, true);
+
 
   // ------------------------------------------------------------------ start
 

@@ -9,7 +9,7 @@ import functools, http.server, json, os, re, subprocess, sys, threading
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
 hls_js, mpegts_js = sys.argv[1], sys.argv[2]
-out = os.path.abspath(sys.argv[3] if len(sys.argv) > 3 else os.path.join(root, 'build', 'page-test'))
+out = OUT_DIR = os.path.abspath(sys.argv[3] if len(sys.argv) > 3 else os.path.join(root, 'build', 'page-test'))
 os.makedirs(out, exist_ok=True)
 
 
@@ -82,6 +82,54 @@ FAKE_HOST = r"""
 """
 
 
+def mouse_checks(page):
+    """Real mouse input: hovering doesn't reach the portal, a click selects what's under the pointer, and
+    the close button appears over a playing film and works as Back."""
+    out = []
+    page.evaluate('''() => {
+      window.__m = [];
+      document.querySelectorAll('.mtest').forEach(e => e.remove());
+      [['A', 300], ['B', 700]].forEach(([id, x]) => {
+        const d = document.createElement('div');
+        d.className = 'mtest'; d.id = 'm' + id;
+        d.style.cssText = 'position:fixed;left:' + x + 'px;top:420px;width:180px;height:90px;background:#246;z-index:10';
+        ['mouseover', 'mouseenter', 'mousemove', 'click'].forEach(t => d.addEventListener(t, () => window.__m.push(id + ':' + t)));
+        document.body.appendChild(d);
+      });
+    }''')
+    page.mouse.move(390, 465)
+    page.mouse.move(395, 470)
+    page.wait_for_timeout(200)
+    hovered = page.evaluate('window.__m.slice()')
+    page.mouse.click(790, 465)
+    page.wait_for_timeout(200)
+    clicked = page.evaluate('window.__m.slice()')
+    out.append(('Hovering with the mouse selects nothing', hovered == [], str(hovered)))
+    want = clicked[:1] == ['B:mouseover'] and 'B:click' in clicked and not any(e.startswith('A:') for e in clicked)
+    out.append(('A click selects what is under the pointer', want, str(clicked)))
+    page.evaluate("document.querySelectorAll('.mtest').forEach(e => e.remove())")
+    # The close button over a playing film
+    page.evaluate('''() => { window.__keys0 = keys.length; window.__t0 = Date.now(); AndroidApp.CallSub('VideoLoadChannel', true, media + 'hls/index.m3u8'); }''')
+    page.wait_for_function('events.some(e => e.n === "onVideoStart" && e.at >= window.__t0)', timeout=30000)
+    page.wait_for_timeout(500)
+    page.mouse.move(600, 300)
+    page.mouse.move(610, 310)
+    page.wait_for_timeout(300)
+    shown = page.evaluate("(() => { const b = document.getElementById('dinbox-close'); return !!b && getComputedStyle(b).display !== 'none'; })()")
+    page.screenshot(path=os.path.join(OUT_DIR, 'close-button.png'))
+    box = page.evaluate("(() => { const b = document.getElementById('dinbox-close'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+    if box:
+        page.mouse.click(box[0], box[1])
+        page.wait_for_timeout(300)
+    back = page.evaluate('keys.slice(window.__keys0)')
+    out.append(('A close button over the film works as Back', bool(shown and back == [4]), 'shown %s, keys %s' % (shown, back)))
+    page.wait_for_timeout(3600)
+    hidden = page.evaluate("(() => { const b = document.getElementById('dinbox-close'); return !b || getComputedStyle(b).display === 'none'; })()")
+    page.evaluate("AndroidApp.CallSub('VideoStop', true)")
+    out.append(('The close button hides by itself', hidden, ''))
+    return out
+
+
 def main():
     from playwright.sync_api import sync_playwright
     media = os.path.join(out, 'site', 'media')
@@ -92,7 +140,9 @@ def main():
             g.write(f.read())
     import socket, time
     sock = socket.socket(); sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]; sock.close()
-    server = subprocess.Popen([sys.executable, os.path.join(here, 'serve.py'), site, str(port)], stderr=subprocess.DEVNULL)
+    server = subprocess.Popen([sys.executable, os.path.join(here, 'serve.py'), site, str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    import atexit
+    atexit.register(server.kill)
     time.sleep(1)
     url = 'http://127.0.0.1:%d/selftest.html' % port
     result = {}
@@ -120,6 +170,7 @@ def main():
             elif m.get('a') == 'done':
                 result.update(m)
                 break
+        mouse = mouse_checks(page)
         logs = page.evaluate('window.__hostLog.filter(function(m){return m.t==="log"}).map(function(m){return m.m})')
         # A page sent with HTTP 403 (a site's check page) must be left alone.
         page.goto('http://127.0.0.1:%d/challenge.html' % port)
@@ -128,6 +179,9 @@ def main():
         browser.close()
     server.terminate()
     if result.get('report') is not None:
+        for name, ok, detail in mouse:
+            result['report'].setdefault('results', []).append({'name': name, 'ok': ok, 'detail': detail})
+            result['ok'] = bool(result.get('ok')) and ok
         leaked = [m for m in logs if 'selftest-secret' in m or 'selftest-token' in m]
         result['report'].setdefault('results', []).append({'name': 'The log holds no saved settings or stream tokens', 'ok': not leaked, 'detail': '; '.join(leaked)[:200]})
         result['ok'] = bool(result.get('ok')) and not leaked
