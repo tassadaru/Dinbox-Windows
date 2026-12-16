@@ -28,7 +28,7 @@ ghidul le citează exact cum apar și le explică. Portalul în sine arată ca p
 ## 1. Descarcă
 
 <!-- download:start -->
-1. Apasă aici: **[⬇️ Descarcă Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.3b/Dinbox.exe)** (versiunea 0.3.3-beta, cam 57 MB). Descărcarea
+1. Apasă aici: **[⬇️ Descarcă Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.5b/Dinbox.exe)** (versiunea 0.3.5-beta, cam 57 MB). Descărcarea
    pornește imediat, în dosarul *Downloads* (*Descărcări*).
 <!-- download:end -->
 2. Dacă linkul nu merge: deschide pagina **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)**
