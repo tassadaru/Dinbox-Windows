@@ -140,6 +140,10 @@ $httpsLine = if (Test-Path -LiteralPath $logCopy) { (Select-String -LiteralPath 
 if ($httpOk -and $httpsLine) { Write-Host "PASS Everything goes out over IPv4: $($httpsLine -replace '^.*IPv4: ', '')" }
 else { Write-Host "FAIL Everything goes out over IPv4: plain HTTP $httpOk, browser HTTPS '$httpsLine'; $((Select-String -LiteralPath $logCopy -Pattern 'IPv4' -SimpleMatch | Select-Object -First 4 | ForEach-Object { $_.Line }) -join ' | ')"; if ($code -eq 0) { $code = 1 } }
 
+$relayTests = @(if (Test-Path -LiteralPath $logCopy) { Select-String -LiteralPath $logCopy -Pattern 'relay over IPv4 test' -SimpleMatch | ForEach-Object { $_.Line -replace '^.*relay over IPv4 test ', '' } })
+if ($relayTests.Count -eq 2 -and -not ($relayTests -match 'failed')) { Write-Host "PASS The relay fetches over IPv4, keeping its connections: $($relayTests -join '; ')" }
+else { Write-Host "FAIL The relay fetches over IPv4, keeping its connections: $($relayTests -join '; ')"; if ($code -eq 0) { $code = 1 } }
+
 # The updater (see above)
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'version comparison test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The updater compares versions' }
 else { Write-Host "FAIL The updater compares versions: $((Select-String -LiteralPath $logCopy -Pattern 'version comparison test' -SimpleMatch | Select-Object -First 1).Line)"; if ($code -eq 0) { $code = 1 } }

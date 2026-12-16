@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -132,16 +133,20 @@ sealed class Relay : IDisposable {
 
  void Fetch(Stream client,string method,string url,Dictionary<string,string> inHeaders){
    HttpWebResponse resp=null;
+   var started=DateTime.UtcNow;
+   long sent=0;
    try{
-     var req=(HttpWebRequest)WebRequest.Create(url);
+     // Redirects are followed here, so that each hop goes out over IPv4 (Direct).
+     Uri logical=new Uri(url);
+     for(int hop=0;;hop++){
+     var req=Direct(logical);
      req.Method=method;
      // The same identity the browser itself sends (the provider sees one device, not two).
      string ua,referer,language;
      req.UserAgent=inHeaders.TryGetValue("User-Agent",out ua)?ua:userAgent;
      if(inHeaders.TryGetValue("Referer",out referer)&&referer.StartsWith("https://")&&!referer.Contains("127.0.0.1"))req.Referer=referer;
      if(inHeaders.TryGetValue("Accept-Language",out language))req.Headers["Accept-Language"]=language;
-     req.AllowAutoRedirect=true;
-     req.MaximumAutomaticRedirections=10;
+     req.AllowAutoRedirect=false;
      req.Timeout=20000;
      req.ReadWriteTimeout=30000;
      req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
@@ -158,16 +163,27 @@ sealed class Relay : IDisposable {
        resp=e.Response as HttpWebResponse;
        if(resp==null){Log("relay: "+Short(url)+": "+e.Message);Simple(client,502,"Bad Gateway");return;}
      }
+     int code=(int)resp.StatusCode;
+     string location=resp.Headers["Location"];
+     if((code==301||code==302||code==303||code==307||code==308)&&!string.IsNullOrEmpty(location)&&hop<10){
+       resp.Close();resp=null;
+       logical=new Uri(logical,location);
+       if(code==303)method="GET";
+       continue;
+     }
+     break;
+     }
+     var finalUri=Logical(resp.ResponseUri);
      int status=(int)resp.StatusCode;
      string type=resp.ContentType;
-     bool playlist=status==200&&method=="GET"&&((type??"").IndexOf("mpegurl",StringComparison.OrdinalIgnoreCase)>=0||Regex.IsMatch(resp.ResponseUri.AbsolutePath,@"\.m3u8?$",RegexOptions.IgnoreCase));
+     bool playlist=status==200&&method=="GET"&&((type??"").IndexOf("mpegurl",StringComparison.OrdinalIgnoreCase)>=0||Regex.IsMatch(finalUri.AbsolutePath,@"\.m3u8?$",RegexOptions.IgnoreCase));
      if(playlist){
        string text;
        using(var s=resp.GetResponseStream())
        using(var r=new StreamReader(s,Encoding.UTF8))
          text=r.ReadToEnd();
-       if(text.TrimStart('﻿',' ','\r','\n','\t').StartsWith("#EXTM3U"))text=Rewrite(text,resp.ResponseUri);
-       lock(logged)if(logged.Add(Short(resp.ResponseUri.AbsoluteUri)))Log("relay: playlist "+Short(resp.ResponseUri.AbsoluteUri));
+       if(text.TrimStart('﻿',' ','\r','\n','\t').StartsWith("#EXTM3U"))text=Rewrite(text,finalUri);
+       lock(logged)if(logged.Add(Short(finalUri.AbsoluteUri)))Log("relay: playlist "+Short(finalUri.AbsoluteUri));
        var body=Encoding.UTF8.GetBytes(text);
        Head(client,status,resp.StatusDescription,"application/vnd.apple.mpegurl",body.Length,null);
        client.Write(body,0,body.Length);
@@ -185,9 +201,40 @@ sealed class Relay : IDisposable {
      using(var s=resp.GetResponseStream()){
        var buf=new byte[65536];
        int n;
-       while(!stopped&&(n=s.Read(buf,0,buf.Length))>0)client.Write(buf,0,n);
+       while(!stopped&&(n=s.Read(buf,0,buf.Length))>0){client.Write(buf,0,n);sent+=n;}
      }
+     // A slow piece of video (over 1 MB at under 8 Mbit/s) goes in the log: the picture may run out.
+     double secs=(DateTime.UtcNow-started).TotalSeconds;
+     if(sent>1048576&&secs>0.5&&sent*8/secs<8e6)Log("relay: slow: "+sent/1048576+" MB in "+secs.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s ("+(sent*8/secs/1e6).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" Mbit/s) from "+Short(url));
    }finally{if(resp!=null)resp.Close();}
+ }
+
+ // ---- over IPv4 without the proxy (Ipv4Proxy.cs), so connections to the stream server are kept and reused:
+ // a plain-HTTP address is asked of its IPv4 address directly, with its own name in the Host header.
+ // (HTTPS keeps the proxy: its certificate needs the name.)
+ static readonly Dictionary<string,Tuple<IPAddress,DateTime>> v4=new Dictionary<string,Tuple<IPAddress,DateTime>>(StringComparer.OrdinalIgnoreCase);
+ static readonly Dictionary<string,string> nameOf=new Dictionary<string,string>();   // "ip:port" -> "name:port", for ResponseUri
+ static HttpWebRequest Direct(Uri u){
+   IPAddress literal;
+   if(!Ipv4Proxy.Wanted||u.Scheme!="http"||IPAddress.TryParse(u.Host.Trim('[',']'),out literal)||u.IsLoopback)return (HttpWebRequest)WebRequest.Create(u);
+   IPAddress ip=null;
+   lock(v4){Tuple<IPAddress,DateTime> c;if(v4.TryGetValue(u.Host,out c)&&c.Item2>DateTime.UtcNow)ip=c.Item1;}
+   if(ip==null){
+     ip=Dns.GetHostAddresses(u.Host).FirstOrDefault(a=>a.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork);
+     if(ip==null)throw new WebException("no IPv4 address for "+u.Host,WebExceptionStatus.NameResolutionFailure);
+     lock(v4)v4[u.Host]=Tuple.Create(ip,DateTime.UtcNow.AddMinutes(5));
+   }
+   var b=new UriBuilder(u){Host=ip.ToString()};
+   lock(nameOf)nameOf[ip+":"+u.Port]=u.Host;
+   var req=(HttpWebRequest)WebRequest.Create(b.Uri);
+   req.Host=u.IsDefaultPort?u.Host:u.Host+":"+u.Port;
+   req.Proxy=null;
+   return req;
+ }
+ static Uri Logical(Uri u){
+   string name;
+   lock(nameOf)if(!nameOf.TryGetValue(u.Host+":"+u.Port,out name))return u;
+   return new UriBuilder(u){Host=name}.Uri;
  }
 
  // Address for logs: no query (it can hold the stream's access token).

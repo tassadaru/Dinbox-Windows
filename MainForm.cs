@@ -119,6 +119,22 @@ class MainForm : Form {
          Log("IPv4 proxy test (plain HTTP): "+((int)resp.StatusCode==200&&body.Contains("Example Domain")?"passed":"failed: HTTP "+(int)resp.StatusCode));
        }
      }catch(Exception e){Log("IPv4 proxy test (plain HTTP): failed: "+e.Message);}
+     // The relay's own way: straight to the server's IPv4 address with its name in Host, following a redirect
+     // (http://github.com/ answers 301 to https://github.com/).
+     foreach(var target in new[]{"http://example.com/","http://github.com/"}){
+       try{
+         if(Relay==null)throw new Exception("no relay");
+         var req=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(Relay.Address(target));
+         req.Timeout=30000;
+         req.Proxy=null;
+         using(var resp=(System.Net.HttpWebResponse)req.GetResponse())
+         using(var r=new StreamReader(resp.GetResponseStream())){
+           string body=r.ReadToEnd();
+           bool ok=(int)resp.StatusCode==200&&body.IndexOf(target.Contains("github")?"GitHub":"Example Domain",StringComparison.OrdinalIgnoreCase)>=0;
+           Log("relay over IPv4 test ("+target+"): "+(ok?"passed":"failed: HTTP "+(int)resp.StatusCode+", "+body.Length+" bytes"));
+         }
+       }catch(Exception e){Log("relay over IPv4 test ("+target+"): failed: "+e.Message);}
+     }
    });
  }
 

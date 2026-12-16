@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.3-beta (`v0.3.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
+| 0.3.3-beta (`v0.3.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
 | 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | rotița mouse-ului mișca doar meniul / the mouse wheel moved only the menu |
 | 0.3.1-beta (`v0.3.1b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
 | 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
@@ -39,6 +40,28 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.4-beta
+
+**Română**
+
+* **Canalele 4K nu se mai opresc din când în când.** De la 0.3.2, fiecare bucată de video trecea prin proxy-ul
+  IPv4 pe o conexiune nouă, iar la 4K (bucăți mari) bufferul se golea uneori și imaginea se oprea câteva secunde.
+  Acum releul se conectează singur prin IPv4 la serverul video și își păstrează conexiunile, ca înainte.
+* **4K pornește fără cadre pierdute:** mișcarea fluentă nu mai pornește deloc pentru imagini mai mari de
+  2560x1600 (înainte pornea și se oprea singură după câteva secunde, pierzând cadre).
+* `dinbox.log` notează bucățile de video care vin încet (sub 8 Mbit/s).
+
+**English**
+
+* **4K channels no longer stop now and then.** Since 0.3.2, each piece of video went through the IPv4 proxy on
+  a new connection, and on 4K (big pieces) the buffer sometimes ran dry and the picture stopped for a few
+  seconds. The relay now connects to the video server over IPv4 itself and keeps its connections, as before.
+* **4K starts without dropped frames:** smooth motion no longer starts at all for pictures bigger than
+  2560x1600 (before, it started and turned itself off after a few seconds, dropping frames).
+* `dinbox.log` notes pieces of video that arrive slowly (under 8 Mbit/s).
 
 ---
 

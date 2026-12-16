@@ -464,6 +464,9 @@
     if (!cur || !cur.started || !cur.engine || cur.engine === 'vlc' || !video || video.style.display === 'none') return 'no film';
     if (sm.failed) return 'no WebGL';
     if (sm.heavy) return 'too heavy for this stream';
+    // a 4K picture copied and mixed 50 or 60 times a second is too much for the browser (seen: 20 frames a
+    // second dropped), so above 2560x1600 the player shows the film itself
+    if (video.videoWidth * video.videoHeight > 2560 * 1600) return 'the picture is too big to redraw (' + video.videoWidth + 'x' + video.videoHeight + ')';
     var R = smPeriod();
     if (!R || !smooth.steady || !smooth.fps) return 'measuring';
     var hz = 1000 / R, ratio = hz / smooth.fps;
