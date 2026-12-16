@@ -100,6 +100,7 @@ class Bridge {
      case "playing": Playing=true; Log("playing with "+S(m,"engine")+": "+Program.SafeUrl(S(m,"url"))); break;
      case "failed": Log("couldn't play "+Program.SafeUrl(S(m,"url"))+": "+S(m,"reason")); break;
      case "selftest": form.SelfTestMessage(m); break;
+     case "clearance": form.RenewClearance(S(m,"url")); break;
      case "memory": if(form.Memory!=null)form.Memory.PlayerState(m); break;
      case "fps":{
        double fps;

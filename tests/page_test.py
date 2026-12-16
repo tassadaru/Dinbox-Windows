@@ -76,6 +76,8 @@ FAKE_HOST = r"""
       else if (m.t === 'player') toPage({t: 'prefs', player: m.v});
       else if (m.t === 'hello') toPage({t: 'prefs', player: 'auto', volume: 100, fullscreen: false, debug: true});
       else if (m.t === 'selftest') window.__selftestQueue.push(m);
+      // Dinbox.exe's background check (Clearance.cs), played by a cookie: Cloudflare's clearance is back
+      else if (m.t === 'clearance') setTimeout(function(){ document.cookie = 'cf_clearance=ok; path=/'; toPage({t: 'cleared', ok: true}); }, 700);
     }
   };
 })();

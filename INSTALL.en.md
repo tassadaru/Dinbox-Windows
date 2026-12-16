@@ -152,6 +152,7 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 |---|---|
 | A channel stays black or shows an error | Dinbox tries VLC by itself too. If it still doesn't work: **F12 → Player → VLC only**, then open the channel again. If it works on the TV box but not in Dinbox, [ask for help](#asking-for-help) with `dinbox.log` and the channel's name. |
 | Picture without sound, or sound without picture | **F12 → Player → VLC only**. |
+| "The authorization key has expired and needs to be refreshed" (about every 30 minutes) | Use **Dinbox 0.2.11-beta** or newer: it passes Cloudflare's check again by itself, in the background. |
 | The film's time stops at 00:00:15 and the bar shows it finished | Use **Dinbox 0.2.10-beta** or newer. |
 | The picture stutters (motion isn't smooth) | Use **Dinbox 0.2.7-beta** or newer, full screen (**F11**) or maximised: the screen switches to the film's rate (23.976 Hz, for example) if it offers it. Check in **F12** that **Match the screen to the film** is ticked. On a monitor without 23/24 Hz, use **Dinbox 0.2.10-beta** or newer (*Smooth motion*) or move the window to the TV. |
 | The picture is squashed or cut off | Dinbox starts with the Fit shape. Choose another in the portal's settings (fit / zoom / stretch / 16:9 / 4:3). |

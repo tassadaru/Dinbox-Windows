@@ -783,6 +783,7 @@
         if (video) video.volume = prefs.volume / 100;
         cursorIdle();
         break;
+      case 'cleared': clearanceDone(m.ok); break;
       case 'stop': stopAll(true); break;
       case 'memory': {   // for memory.csv: what the player is doing
         var r = { t: 'memory', engine: cur ? cur.engine || '' : '', frames: D.frames || 0 };
@@ -804,6 +805,121 @@
       case 'key': appKey(m.code); break;
     }
   });
+
+  // ------------------------------------------------------------------ Cloudflare's check, passed again
+  // Cloudflare clears this browser for 30 minutes. When they run out it answers the portal's calls to its server
+  // (/api/...) with 403 and its check page, and the portal shows "The authorization key has expired". Such a call
+  // is held here: Dinbox.exe passes the check again in a background view (Clearance.cs), then the call goes out
+  // again and the portal gets that answer, as if nothing happened. One retry per call; calls made meanwhile wait.
+  var clear = { waiting: [], busy: false, timer: 0, held: 0 };
+  function renewClearance(url) {
+    return new Promise(function (resolve) {
+      clear.waiting.push(resolve);
+      if (clear.busy) return;
+      clear.busy = true;
+      log('Cloudflare turned a server call away: passing its check again');
+      post({ t: 'clearance', url: url || '' });
+      clear.timer = setTimeout(function () { clearanceDone(false); }, 130000);
+    });
+  }
+  function clearanceDone(ok) {
+    clearTimeout(clear.timer);
+    clear.busy = false;
+    var w = clear.waiting; clear.waiting = [];
+    w.forEach(function (f) { f(!!ok); });
+  }
+  D.renewClearance = renewClearance;
+  (function () {
+    var X = window.XMLHttpRequest, P = X && X.prototype;
+    if (!P || !window.Promise) return;
+    var open = P.open, send = P.send, abort = P.abort, setHeader = P.setRequestHeader;
+    function apiCall(url) {
+      try { var u = new URL(url, location.href); return u.origin === location.origin && /^\/api\//.test(u.pathname); } catch (e) { return false; }
+    }
+    function turnedAway(x) {
+      if (x.status !== 403) return false;
+      var cf = '';
+      try { cf = x.getResponseHeader('cf-mitigated') || ''; } catch (e) { }
+      if (/challenge/i.test(cf)) return true;
+      try { return (x.responseType === '' || x.responseType === 'text') && /challenge-platform|cf_chl_|cf-chl|Just a moment/i.test(x.responseText); } catch (e) { return false; }
+    }
+    P.open = function (method, url, async) {
+      this.__dc = (async !== false && apiCall(url)) ? { method: method, url: String(url), headers: [], front: this } : null;
+      return open.apply(this, arguments);
+    };
+    P.setRequestHeader = function (k, v) {
+      if (this.__dc) this.__dc.headers.push([k, v]);
+      return setHeader.apply(this, arguments);
+    };
+    P.send = function (body) {
+      var d = this.__dc;
+      if (!d) return send.apply(this, arguments);
+      d.body = body;
+      expose(d);
+      go(d);
+    };
+    P.abort = function () {
+      var d = this.__dc;
+      if (!d || !d.started) return abort.apply(this, arguments);
+      if (d.finished || d.aborted) return;
+      d.aborted = true;
+      try { if (d.inner) abort.call(d.inner); } catch (e) { }
+      d.state = 4; d.shown = null;
+      fireOn(d, ['readystatechange', 'abort', 'loadend']);
+      d.state = 0;
+    };
+    // The portal's object shows the answer of the call that went out for it.
+    function expose(d) {
+      var f = d.front;
+      d.started = true; d.state = 1;
+      ['status', 'statusText', 'responseText', 'responseXML', 'response', 'responseURL'].forEach(function (k) {
+        Object.defineProperty(f, k, { configurable: true, get: function () { var x = d.shown; return x ? x[k] : (k === 'status' ? 0 : k === 'responseXML' || k === 'response' ? null : ''); } });
+      });
+      Object.defineProperty(f, 'readyState', { configurable: true, get: function () { return d.state; } });
+      f.getResponseHeader = function (n) { return d.shown ? d.shown.getResponseHeader(n) : null; };
+      f.getAllResponseHeaders = function () { return d.shown ? d.shown.getAllResponseHeaders() : ''; };
+    }
+    function fireOn(d, names, x) {
+      names.forEach(function (n) {
+        var ev;
+        if (n === 'readystatechange') ev = new Event(n);
+        else { var len = 0; try { len = x && x.response && x.response.length || 0; } catch (e) { } ev = new ProgressEvent(n, { lengthComputable: false, loaded: len, total: len }); }
+        try { d.front.dispatchEvent(ev); } catch (e) { }
+      });
+    }
+    function go(d) {
+      var f = d.front, x = new X();
+      d.inner = x;
+      open.call(x, d.method, d.url, true);
+      d.headers.forEach(function (h) { setHeader.call(x, h[0], h[1]); });
+      try { x.timeout = f.timeout || 0; } catch (e) { }
+      try { x.withCredentials = f.withCredentials; } catch (e) { }
+      try { if (f.responseType) x.responseType = f.responseType; } catch (e) { }
+      function end(names) {
+        if (d.aborted || d.inner !== x) return;
+        d.finished = true; d.shown = x; d.state = 4;
+        fireOn(d, names, x);
+      }
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4 || d.aborted || d.inner !== x) return;
+        if (x.status === 0) return;   // timeout, error or abort: their own events follow
+        if (!d.retried && turnedAway(x)) {
+          d.retried = true;
+          clear.held++;
+          renewClearance().then(function (ok) {
+            if (d.aborted) return;
+            log('server call ' + (ok ? 'sent again' : 'given up') + ' after Cloudflare\'s check: ' + safeUrl(d.url));
+            if (ok) go(d); else end(['readystatechange', 'load', 'loadend']);
+          });
+          return;
+        }
+        end(['readystatechange', 'load', 'loadend']);
+      };
+      x.ontimeout = function () { end(['readystatechange', 'timeout', 'loadend']); };
+      x.onerror = function () { end(['readystatechange', 'error', 'loadend']); };
+      send.call(x, d.body === undefined ? null : d.body);
+    }
+  })();
 
   // ------------------------------------------------------------------ AndroidApp
 

@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | „authorization key has expired” la fiecare 30 de minute / every 30 minutes |
 | 0.2.9-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | ceasul filmului se oprea la 15 s / the film's clock stopped at 15 s |
 | 0.2.8-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.9-beta / included in 0.2.9-beta |
 | 0.2.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.8-beta / included in 0.2.8-beta |
@@ -32,6 +33,39 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.11-beta
+
+**Română**
+
+* **Gata cu „The authorization key has expired”.** Cauza nu era cheia portalului: portalul stă în spatele
+  Cloudflare, care lasă browserul să treacă 30 de minute după verificarea lui („Verify you are human”). După
+  30 de minute, Cloudflare respingea apelurile portalului către server (HTTP 403 cu pagina lui de
+  verificare), iar portalul arăta eroarea și nu mai salva unde ai rămas în film. Jurnalul arată exact asta:
+  paginile de verificare la circa 32 de minute una de alta, iar apelurile respinse la 30 de minute după ultima.
+  Acum Dinbox ține deoparte apelul respins, trece din nou verificarea Cloudflare în fundal (o a doua fereastră
+  de browser, ascunsă în spatele portalului, cu aceleași cookie-uri; durează câteva secunde, fără nimic de
+  apăsat) și trimite apelul din nou. Portalul primește răspunsul ca și cum nu s-ar fi întâmplat nimic, iar
+  filmul merge mai departe. Dacă vreodată Cloudflare cere un clic, pagina lui apare peste portal până treci de
+  ea.
+* `dinbox.log` notează când Cloudflare respinge un apel (`Cloudflare's check`) și cât a durat verificarea
+  din fundal; apelurile reușite nu mai apar cu „error” lângă ele.
+
+**English**
+
+* **No more "The authorization key has expired".** The portal's key wasn't the cause: the portal sits behind
+  Cloudflare, which lets the browser through for 30 minutes after its check ("Verify you are human"). After 30
+  minutes, Cloudflare turned the portal's calls to its server away (HTTP 403 with its check page), and the
+  portal showed the error and stopped saving where you were in the film. The log shows exactly that: the check
+  pages about 32 minutes apart, and the turned-away calls 30 minutes after the last one.
+  Dinbox now holds the turned-away call, passes Cloudflare's check again in the background (a second browser
+  view, hidden behind the portal, with the same cookies; a few seconds, nothing to click) and sends the call
+  again. The portal gets its answer as if nothing happened, and the film plays on. If Cloudflare ever wants a
+  click, its page shows over the portal until you're through.
+* `dinbox.log` notes when Cloudflare turns a call away (`Cloudflare's check`) and how long the background check
+  took; successful calls no longer show "error" next to them.
 
 ---
 

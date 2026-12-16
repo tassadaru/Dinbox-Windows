@@ -173,6 +173,30 @@ async function run() {
     ['Escape', 'F1', 'PageUp', 'MediaPlayPause'].forEach(function (k) { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
     if (keys.join() !== '4,183,166,85') throw new Error('got ' + keys.join());
   });
+  await test("Cloudflare's check, passed again in the background", async function () {
+    if (!crossSite) {   // Chrome harness: the portal's calls on this site, turned away until the check passes
+      document.cookie = 'cf_clearance=; Max-Age=0; path=/';
+      var asked0 = window.__hostLog.filter(function (m) { return m.t === 'clearance'; }).length;
+      var call = function () {
+        return new Promise(function (resolve) {
+          var x = new XMLHttpRequest();
+          x.open('GET', '/api/data?authkey=selftest-secret');
+          x.timeout = 20000;
+          x.onreadystatechange = function () { if (x.readyState === 4) resolve([x.status, x.responseText, x.getResponseHeader('Content-Type')]); };
+          x.send();
+        });
+      };
+      var r = await Promise.all([call(), call()]);
+      var asked = window.__hostLog.filter(function (m) { return m.t === 'clearance'; }).length - asked0;
+      if (r[0][0] !== 200 || r[1][0] !== 200 || !/42/.test(r[0][1]) || !/42/.test(r[1][1])) throw new Error('answers: ' + JSON.stringify(r));
+      if (asked !== 1) throw new Error(asked + ' checks for two calls');
+      return 'two calls turned away, one check, both answered ' + r[0][0] + ' ' + r[0][1];
+    }
+    // Dinbox.exe: its background view passes a check page that sets the cookie and loads the address again
+    var t0 = Date.now(), ok = await window.__dinbox.renewClearance(mediaOrigin + '/api/tvmiddleware/api/health/check/');
+    if (!ok) throw new Error('the background check did not pass');
+    return 'passed in ' + (Date.now() - t0) + ' ms';
+  });
   await test('HLS in the browser player', async function () {
     var t0 = Date.now(), r = await play('hls', media + 'hls/index.m3u8?token=selftest-token', 'hls');
     var ms = since(t0, 'onVideoStart')[0].a[0];   // the 12-second clip, in milliseconds as on Android

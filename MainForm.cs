@@ -22,6 +22,7 @@ class MainForm : Form {
  internal string UserAgent;   // the browser's own, also for the stream servers (VLC and the relay)
  internal Relay Relay;
  internal MemoryLog Memory;
+ internal Clearance Clearance;
  readonly WebView2 web=new WebView2();
  readonly Label status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.Gainsboro,BackColor=Color.Black,Font=new Font("Segoe UI",14),Text="Dinbox"};
  readonly string portalUrl;
@@ -61,7 +62,7 @@ class MainForm : Form {
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
    if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
    FormClosing+=OnClosing;
-   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
+   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();if(Clearance!=null)Clearance.Dispose();};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -103,6 +104,7 @@ class MainForm : Form {
      LayoutPage();
      Bridge=new Bridge(this,env);
      Memory=new MemoryLog(this,env);
+     Clearance=new Clearance(this,env);
      // Streams (relay, VLC) go out with the browser's own identity: the provider sees one device.
      UserAgent=Program.Setting("useragent")??Core.Settings.UserAgent;
      try{Relay=new Relay(UserAgent);}catch(Exception e){Log("stream relay didn't start: "+e.Message);}
@@ -419,19 +421,36 @@ class MainForm : Form {
        }
        if(text!=null){
          var m=Regex.Match(text,@"""error""\s*:\s*(\{[^}]*\}|""[^""]*""|\d+|true)");
-         if(m.Success){
+         if(m.Success&&m.Groups[1].Value!="0"){
            var msg=Regex.Match(m.Groups[1].Value,@"""(message|msg|text|description)""\s*:\s*""([^""]{0,160})");
            var code=Regex.Match(m.Groups[1].Value,@"""code""\s*:\s*""?(\w+)");
            error=" error"+(code.Success?" "+code.Groups[1].Value:"")+(msg.Success?": "+msg.Groups[2].Value:(m.Groups[1].Value.StartsWith("\"")?": "+m.Groups[1].Value.Trim('"'):""));
          }
        }
      }
+     if(status==403&&e.Response.Headers.Contains("cf-mitigated"))error+=" (Cloudflare's check: "+e.Response.Headers.GetHeader("cf-mitigated")+")";
      string line=e.Request.Method+" "+name+" "+status+error;
      DateTime last;
      if(error.Length==0&&status<400&&apiLogged.TryGetValue(line,out last)&&(DateTime.Now-last).TotalSeconds<60)return;   // the same routine call: once a minute
      apiLogged[line]=DateTime.Now;
      Log("api: "+line);
    }catch(Exception){}
+ }
+
+ // Cloudflare's 30 minutes ran out (see Clearance.cs): the page holds the portal's call until this is done.
+ internal void RenewClearance(string asked){
+   if(Clearance==null)return;
+   Uri u,a;
+   string url=null;
+   if(selfTest&&Uri.TryCreate(asked??"",UriKind.Absolute,out a)&&(a.Scheme=="http"||a.Scheme=="https"))url=a.AbsoluteUri;   // the self-test's own check page
+   else if(Uri.TryCreate(Core.Source??"",UriKind.Absolute,out u)&&PortalHost(u.Host))
+     url=u.GetLeftPart(UriPartial.Authority)+(Program.Setting("clearancepath")??"/api/tvmiddleware/api/health/check/");   // answers without signing in
+   if(url==null){ClearanceDone(false);return;}
+   Clearance.Renew(url);
+ }
+ internal void ClearanceDone(bool ok){
+   if(Bridge!=null)Bridge.Post(new Dictionary<string,object>{{"t","cleared"},{"ok",ok}});
+   web.Focus();
  }
 
  void Folded(bool minimized){

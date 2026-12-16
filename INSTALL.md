@@ -158,6 +158,7 @@ cu traducerea alături.
 |---|---|
 | Un canal rămâne negru sau dă eroare | Dinbox încearcă singur și VLC. Dacă tot nu merge: **F12 → Player → VLC only**, apoi deschide canalul din nou. Dacă merge pe TV box, dar nu în Dinbox, [cere ajutor](#cum-ceri-ajutor) cu `dinbox.log` și numele canalului. |
 | Imagine fără sunet sau sunet fără imagine | **F12 → Player → VLC only**. |
+| „The authorization key has expired and needs to be refreshed” (la circa 30 de minute) | Folosește **Dinbox 0.2.11-beta** sau mai nou: trece singur verificarea Cloudflare în fundal. |
 | Timpul filmului se oprește la 00:00:15 și bara arată filmul terminat | Folosește **Dinbox 0.2.10-beta** sau mai nou. |
 | Imaginea sacadează (mișcarea nu e fluentă) | Folosește **Dinbox 0.2.7-beta** sau mai nou, pe tot ecranul (**F11**) sau cu fereastra mărită: ecranul trece pe frecvența filmului (de exemplu 23,976 Hz), dacă o oferă. Verifică în **F12** că **Match the screen to the film** e bifat. Pe un monitor fără 23/24 Hz, folosește **Dinbox 0.2.10-beta** sau mai nou (*Smooth motion*) sau mută fereastra pe televizor. |
 | Imaginea e turtită sau tăiată | Dinbox pornește cu forma „Potrivit” (Fit). Altă formă se alege din setările portalului (potrivit / mărit / întins / 16:9 / 4:3). |
