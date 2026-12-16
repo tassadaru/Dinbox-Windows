@@ -77,9 +77,11 @@ without a tag were internal tests, included in the next published one. All the d
 [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.6"></a>
-### 0.3.6-beta (in testing): HD channels come over several connections too
+### 0.3.6-beta (in testing): a bigger video cushion, more connections
 
-* 256 KB parts over up to 8 connections, so a 2 MB HD piece splits too (before: 2–3 parts).
+* **A bigger cushion:** live channels play about 30 s behind the broadcast (not 18), and the player keeps up
+  to 60 s of video ready, so a slow route (a VPN) empties the cushion, not the screen.
+* 256 KB parts over up to 12 connections, so a 2 MB HD piece splits too (before: 2–3 parts).
 
 <a name="v0.3.5"></a>
 ### 0.3.5-beta (`v0.3.5b`, latest published): smooth 4K, even through a VPN

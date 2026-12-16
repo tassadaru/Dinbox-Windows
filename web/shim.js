@@ -308,11 +308,19 @@
 
   // --- browser engines
   function startHls(my) {
+    // A bigger cushion against a slow route (a VPN): up to 60 s of video ahead, and live channels play about
+    // 30 s behind live (5 pieces of 6 s) instead of 18 s, so a slow minute empties the cushion, not the screen.
     var hls = new Hls({
-      enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 30, liveDurationInfinity: true,
-      manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 4, startFragPrefetch: true
+      enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120,
+      liveSyncDurationCount: 5, liveDurationInfinity: true,
+      manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 6, fragLoadingRetryDelay: 500, startFragPrefetch: true
     });
     my.hls = hls;
+    hls.on(Hls.Events.LEVEL_LOADED, function (ev, d) {
+      if (my.windowLogged || !d || !d.details || !d.details.live) return;
+      my.windowLogged = true;
+      log('live playlist: ' + Math.round(d.details.totalduration) + ' s of pieces of ' + d.details.targetduration + ' s; playing about ' + Math.round(5 * d.details.targetduration) + ' s behind live');
+    });
     hls.on(Hls.Events.ERROR, function (ev, d) {
       if (cur !== my || !d || !d.fatal) return;
       var codec = /Codec|Incompatible/i.test(String(d.details));

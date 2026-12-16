@@ -77,9 +77,11 @@ conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incl
 detaliile: [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.6"></a>
-### 0.3.6-beta (în test): și canalele HD vin pe mai multe conexiuni
+### 0.3.6-beta (în test): rezervă mai mare de video, mai multe conexiuni
 
-* Părți de 256 KB pe până la 8 conexiuni, ca și o bucată HD de 2 MB să se împartă (înainte: 2–3 părți).
+* **Rezervă mai mare:** canalele live rulează cam 30 s în urma transmisiei (nu 18), iar playerul ține până la
+  60 s de video pregătit, ca un drum lent (VPN) să golească rezerva, nu ecranul.
+* Părți de 256 KB pe până la 12 conexiuni, ca și o bucată HD de 2 MB să se împartă (înainte: 2–3 părți).
 
 <a name="v0.3.5"></a>
 ### 0.3.5-beta (`v0.3.5b`, cea mai nouă publicată): 4K fluid și printr-un VPN

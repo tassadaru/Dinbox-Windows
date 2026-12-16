@@ -227,11 +227,11 @@ sealed class Relay : IDisposable {
 
  // ---- a piece of video over several connections at once
  // Through a VPN or a long way (100 ms), one connection may carry only a few Mbit/s however fast the line is,
- // less than a channel needs. A piece is asked in 256 KB parts, up to 8 at a time, and handed to the player in
+ // less than a channel needs. A piece is asked in 256 KB parts, up to 12 at a time, and handed to the player in
  // order as they arrive. (A server that ignores ranges answers 200 to the first ask: then it comes in one go.)
  // A part that fails is asked again, up to 3 times.
  const long Chunk=262144;   // 256 KB: an HD piece (2 MB) splits into 8 parts too
- const int Streams=8;
+ const int Streams=12;
  static long TotalOf(string contentRange){
    var m=Regex.Match(contentRange??"",@"/(\d+)\s*$");
    long t;

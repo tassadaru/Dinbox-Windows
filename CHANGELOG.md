@@ -49,15 +49,22 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 
 **Română**
 
-* **Și canalele HD vin pe mai multe conexiuni.** Părțile sunt acum de 256 KB (nu 1 MB), pe până la 8 conexiuni
-  deodată: o bucată HD de 2 MB se împărțea doar în 2–3 părți, iar printr-un VPN lent nu ajungea.
-* `dinbox.log` spune motivul exact când o parte nu vine nici după 3 încercări.
+* **O rezervă mai mare de video.** Canalele live rulează acum cu aproximativ 30 de secunde în urma transmisiei
+  (în loc de 18), iar playerul ține până la 60 de secunde de video pregătit (în loc de 30). Un minut lent pe
+  drum (de exemplu printr-un VPN) golește rezerva, nu ecranul. Schimbarea canalului nu durează mai mult.
+* **Și canalele HD vin pe mai multe conexiuni:** părți de 256 KB (nu 1 MB), pe până la 12 conexiuni deodată; o
+  bucată HD de 2 MB se împărțea doar în 2–3 părți. O parte care nu vine e cerută din nou de mai multe ori.
+* `dinbox.log` spune cât acoperă lista live a unui canal și motivul exact când o parte nu vine nici după 3 încercări.
 
 **English**
 
-* **HD channels come over several connections too.** Parts are now 256 KB (not 1 MB), over up to 8
-  connections at once: a 2 MB HD piece split into only 2–3 parts, which wasn't enough through a slow VPN.
-* `dinbox.log` gives the exact reason when a part doesn't come after 3 tries.
+* **A bigger cushion of video.** Live channels now play about 30 seconds behind the broadcast (instead of 18),
+  and the player keeps up to 60 seconds of video ready (instead of 30). A slow minute on the way (through a VPN,
+  say) empties the cushion, not the screen. Changing channel takes no longer.
+* **HD channels come over several connections too:** 256 KB parts (not 1 MB) over up to 12 connections at once;
+  a 2 MB HD piece split into only 2–3 parts. A part that doesn't come is asked again several times.
+* `dinbox.log` says how much a channel's live playlist covers, and the exact reason when a part doesn't come
+  after 3 tries.
 
 ---
 
