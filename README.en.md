@@ -76,8 +76,13 @@ Newest first; each version says only what it adds to the one below it, and holds
 without a tag were internal tests, included in the next published one. All the details:
 [CHANGELOG.md](CHANGELOG.md).
 
+<a name="v0.3.6"></a>
+### 0.3.6-beta (in testing): HD channels come over several connections too
+
+* 256 KB parts over up to 8 connections, so a 2 MB HD piece splits too (before: 2–3 parts).
+
 <a name="v0.3.5"></a>
-### 0.3.5-beta (`v0.3.5b`, latest): smooth 4K, even through a VPN
+### 0.3.5-beta (`v0.3.5b`, latest published): smooth 4K, even through a VPN
 
 * **Video comes over up to 6 connections at once**, in 1 MB parts, like a speed test. Through a VPN, one
   connection carried only a few Mbit/s, too little for 4K, and the picture stopped for a few seconds.
