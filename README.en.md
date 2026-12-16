@@ -3,9 +3,9 @@
 # Dinbox for Windows
 
 <!-- download:start -->
-### ⬇️ [Download Dinbox for Windows](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.6b/Dinbox.exe)
+### ⬇️ [Download Dinbox for Windows](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.7b/Dinbox.exe)
 
-One click and the download starts: `Dinbox.exe`, version 0.3.6-beta, about 57 MB, nothing to install. Then
+One click and the download starts: `Dinbox.exe`, version 0.3.7-beta, about 57 MB, nothing to install. Then
 follow the [step-by-step guide](INSTALL.en.md). Dinbox updates itself from then on.
 <!-- download:end -->
 
@@ -51,7 +51,7 @@ the TV box**, full screen on the PC. Nothing else to install: no Android emulato
 ## Download
 
 <!-- download:start -->
-**[⬇️ Download Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.6b/Dinbox.exe)** (version 0.3.6-beta, about 57 MB) or pick a version on the
+**[⬇️ Download Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.7b/Dinbox.exe)** (version 0.3.7-beta, about 57 MB) or pick a version on the
 **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)** page.
 <!-- download:end -->
 The step-by-step guide is in [Romanian](INSTALL.md) and [English](INSTALL.en.md).
