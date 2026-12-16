@@ -10,7 +10,7 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
+| 0.3.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
 | 0.3.3-beta (`v0.3.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
 | 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | rotița mouse-ului mișca doar meniul / the mouse wheel moved only the menu |
 | 0.3.1-beta (`v0.3.1b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
@@ -43,13 +43,17 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 
 ---
 
-## 0.3.4-beta
+## 0.3.5-beta
 
 **Română**
 
 * **Canalele 4K nu se mai opresc din când în când.** De la 0.3.2, fiecare bucată de video trecea prin proxy-ul
   IPv4 pe o conexiune nouă, iar la 4K (bucăți mari) bufferul se golea uneori și imaginea se oprea câteva secunde.
   Acum releul se conectează singur prin IPv4 la serverul video și își păstrează conexiunile, ca înainte.
+* **4K fluid și printr-un VPN.** Printr-un VPN sau pe o distanță mare (ping 100 ms), o singură conexiune duce doar
+  câțiva Mbit/s, oricât de rapidă e linia (testul de viteză folosește multe conexiuni deodată), iar un canal 4K
+  are nevoie de mai mult: bucățile de 6 secunde veneau în până la 11 secunde și imaginea se oprea. Acum releul
+  aduce fiecare bucată de video în părți de 1 MB, pe până la 6 conexiuni deodată, și i le dă playerului în ordine.
 * **4K pornește fără cadre pierdute:** mișcarea fluentă nu mai pornește deloc pentru imagini mai mari de
   2560x1600 (înainte pornea și se oprea singură după câteva secunde, pierzând cadre).
 * `dinbox.log` notează bucățile de video care vin încet (sub 8 Mbit/s).
@@ -59,6 +63,10 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 * **4K channels no longer stop now and then.** Since 0.3.2, each piece of video went through the IPv4 proxy on
   a new connection, and on 4K (big pieces) the buffer sometimes ran dry and the picture stopped for a few
   seconds. The relay now connects to the video server over IPv4 itself and keeps its connections, as before.
+* **Smooth 4K through a VPN too.** Through a VPN or over a long way (100 ms ping), one connection carries only a
+  few Mbit/s however fast the line is (a speed test uses many connections at once), and a 4K channel needs more:
+  6-second pieces took up to 11 seconds and the picture stopped. The relay now fetches each piece of video in
+  1 MB parts over up to 6 connections at once and hands them to the player in order.
 * **4K starts without dropped frames:** smooth motion no longer starts at all for pictures bigger than
   2560x1600 (before, it started and turned itself off after a few seconds, dropping frames).
 * `dinbox.log` notes pieces of video that arrive slowly (under 8 Mbit/s).

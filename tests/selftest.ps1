@@ -38,6 +38,10 @@ try {
     Start-Sleep -Seconds 2
     $log = Join-Path $env:LOCALAPPDATA 'DinboxWindows\dinbox.log'
     Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'DinboxWindows\memory.csv') -Force -ErrorAction SilentlyContinue
+    # A big "video piece" (5.5 MB) for the relay to fetch in parts (Relay.cs, Parallel)
+    $big = New-Object byte[] 5767168
+    (New-Object Random 7).NextBytes($big)
+    [IO.File]::WriteAllBytes((Join-Path $site 'media\big.ts'), $big)
     # The portal settings as Dinbox up to 0.3.1 kept them, in plain text: moved into the encrypted file, then wiped.
     $dataDir = Join-Path $env:LOCALAPPDATA 'DinboxWindows'
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
@@ -143,6 +147,10 @@ else { Write-Host "FAIL Everything goes out over IPv4: plain HTTP $httpOk, brows
 $relayTests = @(if (Test-Path -LiteralPath $logCopy) { Select-String -LiteralPath $logCopy -Pattern 'relay over IPv4 test' -SimpleMatch | ForEach-Object { $_.Line -replace '^.*relay over IPv4 test ', '' } })
 if ($relayTests.Count -eq 2 -and -not ($relayTests -match 'failed')) { Write-Host "PASS The relay fetches over IPv4, keeping its connections: $($relayTests -join '; ')" }
 else { Write-Host "FAIL The relay fetches over IPv4, keeping its connections: $($relayTests -join '; ')"; if ($code -eq 0) { $code = 1 } }
+
+$partsLine = if (Test-Path -LiteralPath $logCopy) { (Select-String -LiteralPath $logCopy -Pattern 'relay in parts test' -SimpleMatch | Select-Object -First 1).Line } else { '' }
+if ($partsLine -match 'passed') { Write-Host "PASS The relay fetches a video piece over several connections: $($partsLine -replace '^.*test: ', '')" }
+else { Write-Host "FAIL The relay fetches a video piece over several connections: $partsLine"; if ($code -eq 0) { $code = 1 } }
 
 # The updater (see above)
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'version comparison test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The updater compares versions' }

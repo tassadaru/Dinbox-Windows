@@ -138,6 +138,8 @@ sealed class Relay : IDisposable {
    try{
      // Redirects are followed here, so that each hop goes out over IPv4 (Direct).
      Uri logical=new Uri(url);
+     // A whole piece of video (not a playlist) comes over several connections at once (see Parallel).
+     bool split=method=="GET"&&!inHeaders.ContainsKey("Range")&&!Regex.IsMatch(logical.AbsolutePath,@"\.m3u8?$",RegexOptions.IgnoreCase);
      for(int hop=0;;hop++){
      var req=Direct(logical);
      req.Method=method;
@@ -151,6 +153,7 @@ sealed class Relay : IDisposable {
      req.ReadWriteTimeout=30000;
      req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
      string range;
+     if(split){req.AddRange(0,Chunk-1);req.AutomaticDecompression=DecompressionMethods.None;}
      if(inHeaders.TryGetValue("Range",out range)){
        var m=Regex.Match(range,@"^bytes=(\d+)-(\d*)$");
        if(m.Success){
@@ -189,6 +192,14 @@ sealed class Relay : IDisposable {
        client.Write(body,0,body.Length);
        return;
      }
+     long total;
+     if(split&&status==206&&!playlist&&(total=TotalOf(resp.Headers["Content-Range"]))>0){
+       int conns=Parallel(client,resp,finalUri,inHeaders,type,total,ref sent);
+       double t=(DateTime.UtcNow-started).TotalSeconds;
+       if(sent>1048576&&t>0.5&&sent*8/t<8e6)Log("relay: slow: "+sent/1048576+" MB in "+t.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s ("+(sent*8/t/1e6).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" Mbit/s, "+conns+" connections) from "+Short(url));
+       lock(logged)if(logged.Add("parallel"))Log("relay: video pieces come over up to "+Streams+" connections at once ("+Short(url)+": "+total/1024+" KB over "+conns+")");
+       return;
+     }
      if(status>=400)Log("relay: "+Short(url)+": HTTP "+status);
      var extra=new List<string>();
      foreach(var h in new[]{"Content-Range","Accept-Ranges"}){
@@ -207,6 +218,61 @@ sealed class Relay : IDisposable {
      double secs=(DateTime.UtcNow-started).TotalSeconds;
      if(sent>1048576&&secs>0.5&&sent*8/secs<8e6)Log("relay: slow: "+sent/1048576+" MB in "+secs.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s ("+(sent*8/secs/1e6).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" Mbit/s) from "+Short(url));
    }finally{if(resp!=null)resp.Close();}
+ }
+
+ // ---- a piece of video over several connections at once
+ // Through a VPN or a long way (100 ms), one connection may carry only a few Mbit/s however fast the line is,
+ // less than a 4K channel needs. A piece is asked in 1 MB parts, up to 6 at a time, and handed to the player in
+ // order as they arrive. (A server that ignores ranges answers 200 to the first ask: then it comes in one go.)
+ const long Chunk=1048576;
+ const int Streams=6;
+ static long TotalOf(string contentRange){
+   var m=Regex.Match(contentRange??"",@"/(\d+)\s*$");
+   long t;
+   return m.Success&&long.TryParse(m.Groups[1].Value,out t)?t:-1;
+ }
+ int Parallel(Stream client,HttpWebResponse first,Uri where,Dictionary<string,string> inHeaders,string type,long total,ref long sent){
+   Head(client,200,"OK",type,total,new List<string>{"Accept-Ranges: bytes"});
+   using(var s=first.GetResponseStream()){
+     var buf=new byte[65536];
+     int n;
+     while(!stopped&&(n=s.Read(buf,0,buf.Length))>0){client.Write(buf,0,n);sent+=n;}
+   }
+   var parts=new List<long>();
+   for(long at=sent;at<total;at+=Chunk)parts.Add(at);
+   var running=new Queue<Task<byte[]>>();
+   int next=0,used=1;
+   while(next<parts.Count&&running.Count<Streams){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;used++;}
+   while(running.Count>0&&!stopped){
+     var data=running.Dequeue().Result;   // in order; the others keep coming meanwhile
+     client.Write(data,0,data.Length);
+     sent+=data.Length;
+     if(next<parts.Count){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;}
+   }
+   return Math.Min(used,Streams);
+ }
+ Task<byte[]> Part(Uri where,Dictionary<string,string> inHeaders,long from,long to){
+   return Task.Run(()=>{
+     Exception last=null;
+     for(int attempt=0;attempt<3&&!stopped;attempt++){
+       try{
+         var req=Direct(where);
+         string ua;
+         req.UserAgent=inHeaders.TryGetValue("User-Agent",out ua)?ua:userAgent;
+         req.Timeout=20000;
+         req.ReadWriteTimeout=30000;
+         req.AddRange(from,to);
+         using(var resp=(HttpWebResponse)req.GetResponse())
+         using(var s=resp.GetResponseStream())
+         using(var ms=new MemoryStream((int)(to-from+1))){
+           s.CopyTo(ms);
+           if((int)resp.StatusCode!=206||ms.Length!=to-from+1)throw new IOException("part "+from+"-"+to+": HTTP "+(int)resp.StatusCode+", "+ms.Length+" bytes");
+           return ms.ToArray();
+         }
+       }catch(Exception e){last=e;}
+     }
+     throw new IOException("relay: a part of "+Short(where.AbsoluteUri)+" failed: "+(last!=null?last.Message:"stopped"));
+   });
  }
 
  // ---- over IPv4 without the proxy (Ipv4Proxy.cs), so connections to the stream server are kept and reused:

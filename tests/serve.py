@@ -48,15 +48,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path.startswith('/media/'):   # who asked for the video: the browser, the relay or VLC
             with open(os.path.join(root, 'media-requests.txt'), 'a', encoding='utf-8') as f:
                 f.write((self.headers.get('User-Agent') or '') + '\n')
-        # "Range: bytes=N-" on a file (the updater carrying on with a download)
+        # "Range: bytes=N-" or "bytes=N-M" on a file (the updater carrying on, the relay asking parts)
         rng = self.headers.get('Range') or ''
         full = os.path.join(root, path.lstrip('/').replace('/', os.sep))
-        if rng.startswith('bytes=') and rng.endswith('-') and os.path.isfile(full):
-            start, data = int(rng[6:-1]), open(full, 'rb').read()
+        m = __import__('re').match(r'bytes=(\d+)-(\d*)$', rng)
+        if m and os.path.isfile(full):
+            data = open(full, 'rb').read()
+            start = int(m.group(1))
+            if m.group(2): data = data[:int(m.group(2)) + 1]   # a closed range: up to its end
+            total = os.path.getsize(full)
             if start < len(data):
                 self.send_response(206)
                 self.send_header('Content-Type', 'application/octet-stream')
-                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, len(data) - 1, len(data)))
+                self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, len(data) - 1, total))
                 self.send_header('Content-Length', str(len(data) - start))
                 self.end_headers()
                 return self.wfile.write(data[start:])

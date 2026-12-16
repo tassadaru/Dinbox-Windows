@@ -119,6 +119,17 @@ class MainForm : Form {
          Log("IPv4 proxy test (plain HTTP): "+((int)resp.StatusCode==200&&body.Contains("Example Domain")?"passed":"failed: HTTP "+(int)resp.StatusCode));
        }
      }catch(Exception e){Log("IPv4 proxy test (plain HTTP): failed: "+e.Message);}
+     // A big piece through the relay, in parts over several connections: the same bytes as asked in one go.
+     try{
+       if(Relay==null)throw new Exception("no relay");
+       string url="http://127.0.0.1:8765/media/big.ts";
+       byte[] whole,parted;
+       using(var wc=new System.Net.WebClient{Proxy=null})whole=wc.DownloadData(url);
+       var t0=DateTime.UtcNow;
+       using(var wc=new System.Net.WebClient{Proxy=null})parted=wc.DownloadData(Relay.Address(url));
+       bool same=whole.Length==parted.Length&&whole.SequenceEqual(parted);
+       Log("relay in parts test: "+(same&&whole.Length>2*1048576?"passed: "+parted.Length/1024+" KB in "+(int)(DateTime.UtcNow-t0).TotalMilliseconds+" ms":"failed: "+whole.Length+" bytes asked, "+parted.Length+" through the relay"+(same?"":", different")));
+     }catch(Exception e){Log("relay in parts test: failed: "+e.Message);}
      // The relay's own way: straight to the server's IPv4 address with its name in Host, following a redirect
      // (http://github.com/ answers 301 to https://github.com/).
      foreach(var target in new[]{"http://example.com/","http://github.com/"}){
