@@ -8,7 +8,7 @@ on the TV box**, with the same account, full screen. The keyboard is the remote 
 No technical knowledge needed: follow the steps in order. The guide quotes Dinbox's buttons and messages
 exactly as they appear. The portal itself looks the same as on the TV box.
 
-> **Beta version.** Dinbox for Windows 0.3 is a test version (the newest: 0.3.6-beta). If something doesn't work, see
+> **Beta version.** Dinbox for Windows 0.3 is a test version (the newest: 0.3.7-beta). If something doesn't work, see
 > [Troubleshooting](#troubleshooting), and if that doesn't help, [ask for help](#asking-for-help).
 
 ---

@@ -77,7 +77,7 @@ without a tag were internal tests, included in the next published one. All the d
 [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
-### 0.3.7-beta (in testing): messages and reconnecting when the broadcast stops, the best quality, adaptive downloading
+### 0.3.7-beta (`v0.3.7b`, latest published): messages and reconnecting when the broadcast stops, the best quality, adaptive downloading
 
 * As in Dinbox Reborn fix12: the last picture stays on screen, a message in the middle says what happened and
   counts the tries, and Dinbox asks for a fresh link by itself, for at most a minute. *The broadcast is back*
@@ -89,7 +89,7 @@ without a tag were internal tests, included in the next published one. All the d
 * **F12 → Stats on screen:** the quality, bitrate, speed, connections and cushion, on screen.
 
 <a name="v0.3.6"></a>
-### 0.3.6-beta (`v0.3.6b`, latest published): a bigger video cushion, more connections
+### 0.3.6-beta (`v0.3.6b`): a bigger video cushion, more connections
 
 * **A bigger cushion:** live channels play as far behind the broadcast as the provider's list allows (up to
   30 s, not 18; about 24 s on the channels tested), and the player keeps up to 60 s of video ready, so a slow

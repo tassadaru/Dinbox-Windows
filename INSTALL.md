@@ -8,7 +8,7 @@ pe care îl ai pe TV box**, cu același cont, pe tot ecranul. Tastatura ține lo
 Nu ai nevoie de cunoștințe tehnice: fă pașii în ordine. Meniul și mesajele lui Dinbox sunt în engleză;
 ghidul le citează exact cum apar și le explică. Portalul în sine arată ca pe TV box.
 
-> **Versiune beta.** Dinbox pentru Windows 0.3 este o versiune de test (cea mai nouă: 0.3.6-beta). Dacă ceva nu merge, vezi
+> **Versiune beta.** Dinbox pentru Windows 0.3 este o versiune de test (cea mai nouă: 0.3.7-beta). Dacă ceva nu merge, vezi
 > [Probleme și soluții](#probleme-și-soluții), iar dacă nu te ajută,
 > [cere ajutor](#cum-ceri-ajutor).
 
