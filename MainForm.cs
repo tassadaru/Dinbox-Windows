@@ -167,7 +167,7 @@ class MainForm : Form {
      UserAgent=Program.Setting("useragent")??Core.Settings.UserAgent;
      try{
        Relay=new Relay(UserAgent);
-       Relay.Speed=bps=>{try{BeginInvoke(new Action(()=>{if(Bridge!=null)Bridge.Post(new Dictionary<string,object>{{"t","netspeed"},{"bps",bps}});}));}catch(Exception){}};
+       Relay.Speed=(bps,conns)=>{try{BeginInvoke(new Action(()=>{if(Bridge!=null)Bridge.Post(new Dictionary<string,object>{{"t","netspeed"},{"bps",bps},{"conns",conns}});}));}catch(Exception){}};
      }catch(Exception e){Log("stream relay didn't start: "+e.Message);}
      var s=Core.Settings;
      s.AreDevToolsEnabled=Program.Opt.Debug;
@@ -680,6 +680,12 @@ class MainForm : Form {
    menu.Items.Add(item("Always the highest video quality"+(LastSpeedBps>0?" (connection: "+(LastSpeedBps/1e6).ToString(LastSpeedBps<1e7?"0.0":"0",CultureInfo.InvariantCulture)+" Mbit/s)":""),highest,()=>{
      Program.Save("quality",highest?"auto":"highest");
      Log("video quality: "+(highest?"the best for the connection":"always the highest"));
+     if(Bridge!=null)Bridge.SendPrefs();
+   }));
+   bool stats=Program.Setting("stats")!="0";   // TEMP build: on unless turned off
+   menu.Items.Add(item("Stats on screen (quality, bitrate, speed, buffer)",stats,()=>{
+     Program.Save("stats",stats?"0":"1");
+     Log("stats on screen: "+(stats?"off":"on"));
      if(Bridge!=null)Bridge.SendPrefs();
    }));
    bool smoothMotion=Program.Setting("smoothmotion")!="0";

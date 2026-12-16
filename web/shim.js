@@ -370,6 +370,8 @@
       tryPlay(my);
     });
     hls.on(Hls.Events.FRAG_LOADED, function (ev, d) {
+      // the stream's real bitrate: the piece's size over how long it plays
+      try { if (cur === my && d.frag.duration > 0) { var b = d.frag.stats.loaded || d.frag.stats.total || 0; if (b) statsInfo.rate = statsInfo.rate ? statsInfo.rate * 0.6 + b * 8 / d.frag.duration * 0.4 : b * 8 / d.frag.duration; } } catch (e) { }
       // through the relay, the relay reports the network's real speed (netspeed); pieces it fetched ahead come
       // from memory and would look far faster than the network
       if (prefs.relay) return;
@@ -378,6 +380,7 @@
     hls.on(Hls.Events.LEVEL_SWITCHED, function (ev, d) {
       if (cur !== my || !hls.levels || !hls.levels[d.level] || my.levelShown === d.level) return;
       if (my.levelShown !== undefined) log('quality: ' + levelName(hls.levels[d.level]) + (prefs.quality === 'highest' ? '' : ' (adapting to the speed)'));
+      statsSwitch(my.levelShown === undefined ? null : hls.levels[my.levelShown], hls.levels[d.level]);
       my.levelShown = d.level;
     });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
@@ -456,7 +459,7 @@
   // smooth motion's state (see below)
   var sm = { on: false, gl: null, failed: false, frames: [], offs: [], lat: [], refr: [], lastRaf: 0, checked: 0, lastFrameAt: 0,
              delay: 0, drawn: '', shown: false, why: 'not started', draws: 0, blends: 0, misses: 0, probe: null };
-  function newStream() { smOff(''); sm.heavy = false; sm.after = null; drops.at = 0; drops.base = 0; drops.bad = 0; smooth.decoded = 0; smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
+  function newStream() { statsInfo.rate = 0; statsInfo.changes = []; statsInfo.flashUntil = 0; smOff(''); sm.heavy = false; sm.after = null; drops.at = 0; drops.base = 0; drops.bad = 0; smooth.decoded = 0; smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
   function median(list) { var a = list.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
@@ -915,7 +918,7 @@
       }
       case 'key': appKey(m.code); break;
       case 'notice': showNotice(m.text, m.ms); break;
-      case 'netspeed': if (m.bps > 0 && !prefs.speedFixed) measuredBps(m.bps); break;   // (speedFixed: the self-test sets the speed itself)
+      case 'netspeed': if (m.conns) statsInfo.conns = m.conns; if (m.bps > 0) statsInfo.net = m.bps; if (m.bps > 0 && !prefs.speedFixed) measuredBps(m.bps); break;   // (speedFixed: the self-test sets the speed itself)
     }
   });
 
@@ -1136,6 +1139,57 @@
     log('notice: ' + noticeEl.textContent);
   }
   D.showNotice = showNotice;
+
+  // ------------------------------------------------------------------ stats on screen (F12)
+  // A small panel in the corner of the picture: the player, the picture size, the quality the player chose and
+  // its bitrate, the stream's real bitrate, the network speed and connections, the cushion, dropped frames, and
+  // the last quality changes (the panel flashes when the quality changes).
+  var statsInfo = { rate: 0, net: 0, conns: 0, changes: [], flashUntil: 0 };
+  var statsEl = null, statsTimer = 0;
+  function statsSwitch(from, to) {
+    var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + ':' + ('0' + t.getSeconds()).slice(-2);
+    var up = from && (to.bitrate || 0) > (from.bitrate || 0);
+    statsInfo.changes.unshift(hh + '  ' + (from ? levelName(from) + (up ? '  ▲  ' : '  ▼  ') : 'start  ') + levelName(to));
+    statsInfo.changes.length = Math.min(statsInfo.changes.length, 4);
+    if (from) statsInfo.flashUntil = Date.now() + 4000;
+    statsDraw();
+  }
+  function statsDraw() {
+    var my = cur, on = prefs.stats && my && box && box.style.display !== 'none';
+    if (!on) { if (statsEl) css(statsEl, { display: 'none' }); return; }
+    if (!statsEl) {
+      statsEl = document.createElement('div');
+      statsEl.id = 'dinbox-stats';
+      css(statsEl, { position: 'absolute', left: '12px', top: '12px', padding: '8px 12px', margin: '0', background: 'rgba(0,0,0,.72)', color: '#e8f0ff',
+        font: '500 13px/1.45 Consolas, "Cascadia Mono", monospace', 'white-space': 'pre', 'border-radius': '8px', 'pointer-events': 'none', 'z-index': '5',
+        border: '2px solid transparent', 'text-align': 'left' });
+    }
+    if (statsEl.parentNode !== box) box.appendChild(statsEl);
+    var L = [], eng = my.engine || '?';
+    if (eng !== 'vlc' && video) {
+      L.push('Player   ' + eng + (video.videoWidth ? '  ·  ' + video.videoWidth + 'x' + video.videoHeight : ''));
+      if (my.hls && my.hls.levels && my.hls.levels.length) {
+        var h = my.hls, lv = h.levels[h.currentLevel >= 0 ? h.currentLevel : h.loadLevel] || h.levels[0];
+        var idx = h.levels.indexOf(lv) + 1;
+        L.push('Quality  ' + levelName(lv) + '  (' + idx + ' of ' + h.levels.length + (h.autoLevelEnabled ? ', auto' : ', fixed') + ')');
+        if (h.bandwidthEstimate) L.push('Estimate ' + mbit(h.bandwidthEstimate) + ' (player)');
+      }
+      if (statsInfo.rate) L.push('Bitrate  ' + mbit(statsInfo.rate) + ' (measured on pieces)');
+      if (my.ts && my.ts.statisticsInfo && my.ts.statisticsInfo.speed) L.push('Incoming ' + mbit(my.ts.statisticsInfo.speed * 8192));
+      var b = video.buffered, ahead = 0, at = video.currentTime;
+      for (var i = 0; i < b.length; i++) if (b.end(i) > at) ahead += b.end(i) - Math.max(b.start(i), at);
+      var q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+      L.push('Buffer   ' + ahead.toFixed(1) + ' s' + (q ? '  ·  dropped ' + q.droppedVideoFrames + ' of ' + q.totalVideoFrames : ''));
+    } else {
+      L.push('Player   VLC' + (fb && fb.w ? '  ·  ' + fb.w + 'x' + fb.h : ''));
+    }
+    if (statsInfo.net || speed.bps) L.push('Network  ' + mbit(statsInfo.net || speed.bps) + (statsInfo.conns ? '  ·  ' + statsInfo.conns + ' connections' : ''));
+    if (statsInfo.changes.length) { L.push('Changes'); statsInfo.changes.forEach(function (c) { L.push('  ' + c); }); }
+    statsEl.textContent = L.join('\n');
+    css(statsEl, { display: 'block', 'border-color': Date.now() < statsInfo.flashUntil ? '#ffd23f' : 'transparent' });
+  }
+  setInterval(statsDraw, 500);
+  D.statsText = function () { statsDraw(); return statsEl && statsEl.style.display !== 'none' ? statsEl.textContent : ''; };
 
   // ------------------------------------------------------------------ a stream that stops
   // As Dinbox Reborn fix12 does on the TV box: when a channel or film that was playing stops (the provider breaks

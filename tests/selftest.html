@@ -264,9 +264,15 @@ async function run() {
       return video().videoHeight;
     }
     var slow = await startAt('auto', 600000), fast = await startAt('auto', 50000000), highest = await startAt('highest', 600000);
+    window.__dinbox.testPrefs({ stats: true });
+    await sleep(1500);
+    var stats = window.__dinbox.statsText();
+    await shot('stats-on-screen');
+    window.__dinbox.testPrefs({ stats: false });
+    if (!/Quality\s+720p/.test(stats) || !/Buffer/.test(stats)) throw new Error('stats on screen: "' + stats + '"');
     window.__dinbox.testPrefs({ quality: 'auto', speedFixed: false });
     AndroidApp.CallSub('VideoStop', false);
-    var detail = 'measured 0.6 Mbit/s: ' + slow + 'p; 50 Mbit/s: ' + fast + 'p; always the highest (0.6 Mbit/s): ' + highest + 'p';
+    var detail = 'measured 0.6 Mbit/s: ' + slow + 'p; 50 Mbit/s: ' + fast + 'p; always the highest (0.6 Mbit/s): ' + highest + 'p; stats: ' + stats.split('\n').slice(0, 3).join(' | ');
     if (slow !== 180 || fast !== 720 || highest !== 720) throw new Error(detail);
     return detail;
   });

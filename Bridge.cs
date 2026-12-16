@@ -58,7 +58,7 @@ class Bridge {
  void Reply(string id,string value){Post(new Dictionary<string,object>{{"t","cb"},{"id",id},{"v",value??""}});}
 
  internal void SendPrefs(){
-   Post(new Dictionary<string,object>{{"t","prefs"},{"player",Player},{"volume",Volume},{"fullscreen",form.IsFullscreen},{"debug",Program.Opt.Debug},{"relay",form.Relay!=null?form.Relay.Base:null},{"hover",Program.Setting("mousehover")=="1"},{"smooth",Program.Setting("smoothmotion")!="0"},{"quality",Program.Setting("quality")=="highest"?"highest":"auto"},{"version",BuildInfo.AppVersion},{"update",form.UpdateVersion}});
+   Post(new Dictionary<string,object>{{"t","prefs"},{"player",Player},{"volume",Volume},{"fullscreen",form.IsFullscreen},{"debug",Program.Opt.Debug},{"relay",form.Relay!=null?form.Relay.Base:null},{"hover",Program.Setting("mousehover")=="1"},{"smooth",Program.Setting("smoothmotion")!="0"},{"quality",Program.Setting("quality")=="highest"?"highest":"auto"},{"stats",Program.Setting("stats")!="0"},{"version",BuildInfo.AppVersion},{"update",form.UpdateVersion}});
  }
 
  internal void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs e){

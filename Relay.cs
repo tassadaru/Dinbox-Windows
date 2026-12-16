@@ -249,7 +249,7 @@ sealed class Relay : IDisposable {
  int StreamsFor(Uri u){lock(streamsOf){int n;return streamsOf.TryGetValue(u.Host,out n)?n:6;}}
  void Adapt(Uri u,long bytes,double seconds){
    if(bytes<=0||seconds<=0)return;
-   Report(bytes,seconds);
+   Report(u,bytes,seconds);
    Seg seg;
    lock(segs)segs.TryGetValue(Short(u.AbsoluteUri),out seg);
    if(seg==null||seg.Duration<=0)return;
@@ -262,8 +262,8 @@ sealed class Relay : IDisposable {
    }
  }
  // the network's real speed, for the page (the quality choice and the F12 menu)
- internal Action<long> Speed;
- void Report(long bytes,double seconds){var cb=Speed;if(cb!=null&&bytes>150000)try{cb((long)(bytes*8/seconds));}catch(Exception){}}
+ internal Action<long,int> Speed;   // bits per second, and how many connections at once to that server
+ void Report(Uri u,long bytes,double seconds){var cb=Speed;if(cb!=null&&bytes>150000)try{cb((long)(bytes*8/seconds),StreamsFor(u));}catch(Exception){}}
  static long TotalOf(string contentRange){
    var m=Regex.Match(contentRange??"",@"/(\d+)\s*$");
    long t;
