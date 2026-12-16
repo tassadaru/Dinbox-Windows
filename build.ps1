@@ -217,7 +217,7 @@ if (Test-Path -LiteralPath $changelog) {
 $changesText = ($changes -join "`r`n").Trim()
 if (-not $changesText) { Write-Warning "CHANGELOG.md has no '## $Version' section." }
 $vlcLine = if ($NoVlc) { 'VLC: uses the installed VLC 3 (64-bit)' } else { "VLC $VlcVersion (built in)" }
-Set-Content -LiteralPath (Join-Path $out 'release-notes.md') -Encoding UTF8 -Value @(
+$notes = @(
     "**Dinbox for Windows $Version**",
     '',
     "**Cum instalezi și rezolvi problemele / How to install and fix problems:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
@@ -231,6 +231,8 @@ Set-Content -LiteralPath (Join-Path $out 'release-notes.md') -Encoding UTF8 -Val
     "* $vlcLine, for the streams the browser can't play",
     '',
     "SHA-256 of ``Dinbox.exe``: ``$hash``")
+# without a byte-order mark, which would show as a stray character at the start of the release page
+[IO.File]::WriteAllText((Join-Path $out 'release-notes.md'), ($notes -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($false)))
 Write-Host ''
 Write-Host "Built $exe ($size MB)" -ForegroundColor Green
 Write-Host "  Dinbox for Windows ${Version}: WebView2 SDK $WebView2Version, VLC $VlcVersion"
