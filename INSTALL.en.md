@@ -27,7 +27,7 @@ exactly as they appear. The portal itself looks the same as on the TV box.
 ## 1. Download
 
 <!-- download:start -->
-1. Click here: **[⬇️ Download Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.2b/Dinbox.exe)** (version 0.3.2-beta, about 57 MB). The download starts
+1. Click here: **[⬇️ Download Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.3b/Dinbox.exe)** (version 0.3.3-beta, about 57 MB). The download starts
    right away, into your *Downloads* folder.
 <!-- download:end -->
 2. If the link doesn't work: open the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)**
