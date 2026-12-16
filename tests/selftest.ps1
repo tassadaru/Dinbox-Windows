@@ -69,8 +69,11 @@ try {
     $downloaded = Join-Path $env:LOCALAPPDATA 'DinboxWindows\update\Dinbox-99.0.0-test.exe'
     Remove-Item -LiteralPath $downloaded -Force -ErrorAction SilentlyContinue
     # half a download left by a Dinbox closed while it downloaded: it carries on from there
+    New-Item -ItemType Directory -Path (Split-Path $downloaded) -Force | Out-Null
     $bytes = [IO.File]::ReadAllBytes($Exe)
-    [IO.File]::WriteAllBytes("$downloaded.part", $bytes[0..([int]($bytes.Length / 2) - 1)])
+    $half = New-Object byte[] ([int]($bytes.Length / 2))
+    [Array]::Copy($bytes, $half, $half.Length)
+    [IO.File]::WriteAllBytes("$downloaded.part", $half)
     $u = Start-Process -FilePath $Exe -ArgumentList @('--update-check', "$base/releases.json") -PassThru -Wait
     $updateFound = ($u.ExitCode -eq 0) -and (Test-Path -LiteralPath $downloaded) -and ((Get-FileHash -Algorithm SHA256 -LiteralPath $downloaded).Hash.ToLowerInvariant() -eq $exeHash)
     $updateDetail = "exit code $($u.ExitCode)"
