@@ -75,8 +75,16 @@ permission once.
 Newest first. Each version holds everything in the ones below it. Details of every test version:
 [CHANGELOG.md](CHANGELOG.md).
 
+<a name="v0.3.5"></a>
+### 0.3.5-beta (latest): smooth 4K, even through a VPN
+
+* **4K channels no longer stop.** Video pieces now come in parts over up to 6 connections at once, like a
+  speed test. Through a VPN, one connection carried only a few Mbit/s, too little for 4K, and the picture
+  stopped for a few seconds. The relay connects straight to the video server, still over IPv4 only.
+* **4K starts without dropped frames:** smooth motion no longer starts for 4K pictures.
+
 <a name="v0.3.3"></a>
-### 0.3.3-beta (latest): the mouse wheel scrolls the titles
+### 0.3.3-beta: the mouse wheel scrolls the titles
 
 * **The wheel scrolls the part under the pointer.** In films (VOD), the wheel only changed the selection in the
   menu on the left, even with the mouse over the titles. It now scrolls the titles (or whatever part is under

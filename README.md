@@ -75,8 +75,16 @@ drepturi de administrator, Windows cere o dată permisiunea.
 De la cea mai nouă la cea mai veche. Fiecare versiune conține tot ce au cele de sub ea. Detalii pentru
 fiecare versiune de test: [CHANGELOG.md](CHANGELOG.md).
 
+<a name="v0.3.5"></a>
+### 0.3.5-beta (cea mai nouă): 4K fluid și printr-un VPN
+
+* **Canalele 4K nu se mai opresc.** Bucățile de video vin acum în părți, pe până la 6 conexiuni deodată, ca la
+  un test de viteză. Printr-un VPN, o singură conexiune ducea doar câțiva Mbit/s, prea puțin pentru 4K, iar
+  imaginea se oprea câteva secunde. Releul se conectează direct la serverul video, tot doar prin IPv4.
+* **4K pornește fără cadre pierdute:** mișcarea fluentă nu mai pornește pentru imagini 4K.
+
 <a name="v0.3.3"></a>
-### 0.3.3-beta (cea mai nouă): rotița mouse-ului derulează titlurile
+### 0.3.3-beta: rotița mouse-ului derulează titlurile
 
 * **Rotița derulează partea de sub cursor.** La filme (VOD), rotița schimba doar selecția din meniul din
   stânga, chiar cu mouse-ul deasupra titlurilor. Acum derulează titlurile (sau orice parte e sub cursor).
