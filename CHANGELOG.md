@@ -10,8 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.0-b (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
-| 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-b / internal test, included in 0.3.0-b |
+| 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-beta / internal test, included in 0.3.0-beta |
 | 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | fără actualizare automată / no automatic updates |
 | 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | canalele 4K pierdeau cadre / 4K channels dropped frames |
 | 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | „authorization key has expired” la fiecare 30 de minute / every 30 minutes |
@@ -39,7 +39,7 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 
 ---
 
-## 0.3.0-b
+## 0.3.0-beta
 
 **Română**
 
