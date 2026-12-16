@@ -10,8 +10,9 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
-| 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
+| 0.3.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
+| 0.3.1-beta (`v0.3.1b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
+| 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
 | 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-beta / internal test, included in 0.3.0-beta |
 | 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | fără actualizare automată / no automatic updates |
 | 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | canalele 4K pierdeau cadre / 4K channels dropped frames |
@@ -37,6 +38,32 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.2-beta
+
+**Română**
+
+* **Datele salvate sunt criptate.** Ce salvează portalul pe „box” (contul și parola, când le ține minte, și
+  preferințele) stă acum în `portal-settings.dat`, criptat cu protecția datelor din Windows (DPAPI) pentru
+  utilizatorul tău de Windows: nu se mai poate citi dintr-o copie a dosarului, pe alt PC sau de alt utilizator.
+  Fișierul vechi, necriptat (`portal-settings.json`), e mutat în el la prima pornire, apoi suprascris și șters.
+  Browserul nu ține minte formulare și parole, iar ce rămăsese de la versiuni mai vechi se șterge o dată.
+* **Doar IPv4.** Peste IPv6, Dinbox avea uneori probleme mari. Acum browserul (portalul, verificarea
+  Cloudflare), releul fluxurilor și actualizările trec printr-un proxy local care se conectează doar prin IPv4,
+  iar VLC primește `--ipv4`. `ipv4only=0` în `settings.txt` oprește asta (pentru rețelele doar IPv6).
+
+**English**
+
+* **Saved data is encrypted.** What the portal saves on the "box" (the account and password, when it keeps
+  them, and its preferences) now lives in `portal-settings.dat`, encrypted with Windows' data protection (DPAPI)
+  for your Windows user: it can no longer be read from a copy of the folder, on another PC or by another user.
+  The old plain file (`portal-settings.json`) is moved into it at the first start, then overwritten and
+  deleted. The browser keeps no form entries or passwords, and anything older versions left is cleared once.
+* **IPv4 only.** Over IPv6, Dinbox sometimes had big problems. The browser (the portal, Cloudflare's check),
+  the stream relay and updates now go through a local proxy that connects over IPv4 only, and VLC gets
+  `--ipv4`. `ipv4only=0` in `settings.txt` turns this off (for IPv6-only networks).
 
 ---
 

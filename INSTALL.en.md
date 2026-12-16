@@ -170,6 +170,8 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 | The portal asks you to sign in every time | An antivirus or cleaning program deletes `%LOCALAPPDATA%\DinboxWindows\WebView2`. Add the folder to its exceptions. |
 | The portal says you have too many devices | To the portal, the PC is a **new device** (model *Windows PC*). Remove an old device from your Dinbox account or ask the provider. The device code is in **F12 → About**. |
 | Keys don't respond | Click once inside the Dinbox window (the window has to be active). |
+| The portal asks for the account again after you moved the `DinboxWindows` folder to another PC or Windows account | That's expected: the portal's saved settings are encrypted for the Windows user who saved them and can't be read anywhere else. Sign in again. |
+| **"Dinbox can't connect"** although the internet works in the browser, and your network has IPv6 only | Dinbox uses IPv4 only. Close Dinbox, open `%LOCALAPPDATA%\DinboxWindows\settings.txt` in Notepad, add the line `ipv4only=0`, save and start Dinbox again. |
 
 ### Channels
 

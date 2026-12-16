@@ -166,8 +166,8 @@ class MainForm : Form {
      Log("portal "+portalUrl+", browser "+s.UserAgent+", player "+Bridge.Player);
      status.Text="Opening Dinbox…";
      Core.Navigate(portalUrl);
-     if(selfTest){Log("rate choice test: "+DisplayRate.SelfCheck());TestIpv4();StartSelfTestTimer();}
      ForgetAutofill();
+     if(selfTest){Log("rate choice test: "+DisplayRate.SelfCheck());TestIpv4();StartSelfTestTimer();}
      else{
        var t=new Timer{Interval=8000};   // VLC is ready before it's needed
        t.Tick+=delegate{t.Dispose();Bridge.PrepareVlcSoon();};
