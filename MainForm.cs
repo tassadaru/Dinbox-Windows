@@ -62,7 +62,7 @@ class MainForm : Form {
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
    if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
    FormClosing+=OnClosing;
-   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();if(Clearance!=null)Clearance.Dispose();};
+   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();if(Clearance!=null)Clearance.Dispose();if(updateReady!=null)Updater.Launch(updateReady,false);};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -105,6 +105,7 @@ class MainForm : Form {
      Bridge=new Bridge(this,env);
      Memory=new MemoryLog(this,env);
      Clearance=new Clearance(this,env);
+     StartUpdates();
      // Streams (relay, VLC) go out with the browser's own identity: the provider sees one device.
      UserAgent=Program.Setting("useragent")??Core.Settings.UserAgent;
      try{Relay=new Relay(UserAgent);}catch(Exception e){Log("stream relay didn't start: "+e.Message);}
@@ -453,6 +454,52 @@ class MainForm : Form {
    web.Focus();
  }
 
+ // ---- updates (Updater.cs): 20 s after starting, then every 6 hours
+ string updateReady,updateVersion;
+ bool updateChecking;
+ readonly System.Windows.Forms.Timer updateTimer=new System.Windows.Forms.Timer{Interval=20000};
+ void StartUpdates(){
+   if(selfTest)return;
+   if(Program.Opt.Updated)Log("Dinbox updated to "+BuildInfo.AppVersion);
+   Task.Run(async()=>{await Task.Delay(15000);Updater.CleanUp(null);});
+   updateTimer.Tick+=delegate{
+     updateTimer.Interval=6*3600*1000;
+     if(Updater.Automatic&&updateReady==null)CheckForUpdate(false);
+   };
+   updateTimer.Start();
+ }
+ async void CheckForUpdate(bool manual){
+   if(updateReady!=null){if(manual)AskUpdate();return;}
+   if(updateChecking)return;
+   updateChecking=true;
+   Updater.Found found=null;
+   Exception error=null;
+   string feed=Updater.Feed;
+   try{found=await Task.Run(()=>Updater.Check(feed));}catch(Exception e){error=e;}
+   updateChecking=false;
+   if(error!=null){
+     Log("update check failed: "+error.Message);
+     if(manual)MessageBox.Show(this,"Dinbox couldn't check for updates.\n\n"+error.Message,"Dinbox update",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+     return;
+   }
+   if(found==null){
+     Log("update check: "+BuildInfo.AppVersion+" is the newest");
+     if(manual)MessageBox.Show(this,"You have the newest Dinbox for Windows ("+BuildInfo.AppVersion+").","Dinbox update",MessageBoxButtons.OK,MessageBoxIcon.Information);
+     return;
+   }
+   updateReady=found.Path;
+   updateVersion=found.Version;
+   Log("update: Dinbox "+found.Version+" ("+found.Tag+") downloaded and checked");
+   if(manual||Bridge==null||!Bridge.Playing)AskUpdate();
+   else Log("update: something is playing; it installs when Dinbox closes");
+ }
+ void AskUpdate(){
+   if(updateReady==null)return;
+   var answer=MessageBox.Show(this,"Dinbox for Windows "+updateVersion+" is ready (you have "+BuildInfo.AppVersion+").\n\nUpdate now? Dinbox closes and opens again in a few seconds.\n\nIf you choose No, it updates when you close Dinbox.","Dinbox update",MessageBoxButtons.YesNo,MessageBoxIcon.Information);
+   if(answer!=DialogResult.Yes){Log("update: later, when Dinbox closes");return;}
+   if(Updater.Launch(updateReady,true)){updateReady=null;Close();}
+ }
+
  void Folded(bool minimized){
    if(Core==null||minimized==folded)return;
    folded=minimized;
@@ -538,6 +585,11 @@ class MainForm : Form {
      if(Bridge!=null)Bridge.SendPrefs();
    }));
    menu.Items.Add(item("Reload Dinbox\tCtrl+R",false,ReloadPortal));
+   menu.Items.Add(item(updateReady!=null?"Update to "+updateVersion+" now":"Check for updates",false,()=>CheckForUpdate(true)));
+   menu.Items.Add(item("Update automatically",Updater.Automatic,()=>{
+     Program.Save("autoupdate",Updater.Automatic?"0":"1");
+     Log("update automatically: "+(Updater.Automatic?"on":"off"));
+   }));
    menu.Items.Add(new ToolStripSeparator());
    menu.Items.Add(item("Open the log folder",false,()=>Native.Open(Program.DataDir)));
    menu.Items.Add(item("About Dinbox for Windows",false,About));

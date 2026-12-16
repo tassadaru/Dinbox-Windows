@@ -48,6 +48,36 @@ try {
     $p = Start-Process -FilePath $Exe -ArgumentList @('--selftest', '"https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/"', "`"$Out`"") -PassThru
     if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Dinbox.exe --selftest did not finish in 5 minutes.' }
     $code = $p.ExitCode
+
+    # The updater: a "release" on the test server with a newer version (this same Dinbox.exe) is found,
+    # downloaded and checked; then the download replaces a stand-in Dinbox.exe once a stand-in old Dinbox (a
+    # short sleep) has closed, the way --install-update does after you agree to update.
+    $upd = Join-Path $site 'update'
+    New-Item -ItemType Directory -Path $upd -Force | Out-Null
+    Copy-Item -LiteralPath $Exe -Destination (Join-Path $upd 'Dinbox.exe') -Force
+    $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Exe).Hash.ToLowerInvariant()
+    $info = [ordered]@{ version = '99.0.0-test'; file = 'Dinbox.exe'; sha256 = $exeHash; size = (Get-Item -LiteralPath $Exe).Length }
+    Set-Content -LiteralPath (Join-Path $upd 'dinbox-update.json') -Encoding ASCII -Value ($info | ConvertTo-Json)
+    $base = 'http://127.0.0.1:8765/update'
+    Set-Content -LiteralPath (Join-Path $upd 'releases.json') -Encoding ASCII -Value ('[{"tag_name":"v0.1b","draft":false,"assets":[{"name":"Dinbox.exe","browser_download_url":"' + $base + '/Dinbox.exe"}]},' +
+        '{"tag_name":"v99","draft":false,"prerelease":true,"html_url":"https://example.invalid/v99","assets":[{"name":"Dinbox.exe","browser_download_url":"' + $base + '/Dinbox.exe"},{"name":"dinbox-update.json","browser_download_url":"' + $base + '/dinbox-update.json"}]}]')
+    $downloaded = Join-Path $env:LOCALAPPDATA 'DinboxWindows\update\Dinbox-99.0.0-test.exe'
+    Remove-Item -LiteralPath $downloaded -Force -ErrorAction SilentlyContinue
+    $u = Start-Process -FilePath $Exe -ArgumentList @('--update-check', "$base/releases.json") -PassThru -Wait
+    $updateFound = ($u.ExitCode -eq 0) -and (Test-Path -LiteralPath $downloaded) -and ((Get-FileHash -Algorithm SHA256 -LiteralPath $downloaded).Hash.ToLowerInvariant() -eq $exeHash)
+    $updateDetail = "exit code $($u.ExitCode)"
+    $installed = $false
+    if ($updateFound) {
+        $target = Join-Path $Out 'install-test\Dinbox.exe'
+        New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+        Set-Content -LiteralPath $target -Value 'the old Dinbox.exe' -Encoding ASCII
+        $old = Start-Process -FilePath powershell -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep -Seconds 3') -PassThru -WindowStyle Hidden
+        $started = Get-Date
+        $i = Start-Process -FilePath $downloaded -ArgumentList @('--install-update', "`"$target`"", "$($old.Id)") -PassThru -Wait
+        $waited = [int]((Get-Date) - $started).TotalSeconds
+        $installed = ($i.ExitCode -eq 0) -and $old.HasExited -and ((Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant() -eq $exeHash)
+        $installDetail = "exit code $($i.ExitCode), waited $waited s for the old Dinbox to close"
+    }
 } finally {
     Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $log) { Copy-Item -LiteralPath $log -Destination $Out -Force }
@@ -83,6 +113,14 @@ $requests = Join-Path $site 'media-requests.txt'
 $agents = @(if (Test-Path -LiteralPath $requests) { Get-Content -LiteralPath $requests | Sort-Object -Unique })
 if ($agents.Count -and -not ($agents | Where-Object { $_ -match 'Android' })) { Write-Host "PASS Video requests use the browser's identity: $($agents -join ' | ')" }
 else { Write-Host "FAIL Video requests use the browser's identity: $($agents -join ' | ')"; if ($code -eq 0) { $code = 1 } }
+
+# The updater (see above)
+if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'version comparison test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The updater compares versions' }
+else { Write-Host "FAIL The updater compares versions: $((Select-String -LiteralPath $logCopy -Pattern 'version comparison test' -SimpleMatch | Select-Object -First 1).Line)"; if ($code -eq 0) { $code = 1 } }
+if ($updateFound) { Write-Host "PASS The updater finds, downloads and checks a newer release: $updateDetail" }
+else { Write-Host "FAIL The updater finds, downloads and checks a newer release: $updateDetail; $((Select-String -LiteralPath $logCopy -Pattern 'update' -SimpleMatch | Select-Object -Last 2 | ForEach-Object { $_.Line }) -join ' | ')"; if ($code -eq 0) { $code = 1 } }
+if ($installed) { Write-Host "PASS The update replaces Dinbox.exe once the old one has closed: $installDetail" }
+else { Write-Host "FAIL The update replaces Dinbox.exe once the old one has closed: $installDetail"; if ($code -eq 0) { $code = 1 } }
 
 # The choice of refresh rate for typical screens (switching itself needs a real screen).
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'rate choice test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The screen rate chosen for films' }

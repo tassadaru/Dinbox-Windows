@@ -108,6 +108,10 @@ volum ale tastaturii sau pictograma de difuzor).
   24 de cadre), Dinbox amestecă două cadre la schimbarea lor, ca mișcarea să meargă în ritm egal. Pornit din
   start.
 * **Reload Dinbox** (*Reîncarcă Dinbox*).
+* **Check for updates** (*Caută actualizări*): Dinbox caută o versiune nouă pe pagina Releases. Oricum caută
+  singur la pornire și apoi la fiecare 6 ore; versiunea nouă se descarcă în fundal și se instalează când
+  accepți sau când închizi Dinbox.
+* **Update automatically** (*Actualizează automat*): pornit din start; debifează-l ca să cauți doar când vrei tu.
 * **Open the log folder** (*Deschide dosarul cu jurnalul*): acolo e `dinbox.log`, util când ceri ajutor.
 * **About Dinbox for Windows** (*Despre*): versiunea și codul acestui dispozitiv.
 * **Exit** (*Ieșire*). Merge și **Alt+F4**.

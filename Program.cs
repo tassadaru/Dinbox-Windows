@@ -25,6 +25,8 @@ using System.Windows.Forms;
 //   Dinbox.exe --debug               developer tools (F12 / Ctrl+Shift+I) and a detailed log
 //   Dinbox.exe --portal <url>        another portal address (for testing)
 //   Dinbox.exe --selftest <page> <folder>   automatic test (tests\selftest.ps1)
+//   Dinbox.exe --install-update <exe> <pid> the updater's second half, run by the new version (Updater.cs)
+//   Dinbox.exe --update-check <feed>        the self-test's update check, without a window
 
 static class Program {
  internal static readonly string DataDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DinboxWindows");
@@ -102,6 +104,8 @@ static class Program {
    try{Opt=Options.Parse(args);}
    catch(ArgumentException e){MessageBox.Show(e.Message+"\n\n"+Options.Usage,"Dinbox");return 64;}
    Native.DpiAware();
+   if(Opt.InstallTarget!=null)return Updater.Install(Opt.InstallTarget,Opt.InstallPid,Opt.Restart,Opt.Elevated);   // the updater's second half
+   if(Opt.UpdateCheck!=null)return Updater.CommandLineCheck(Opt.UpdateCheck);
    CleanOldLogs();
    Application.EnableVisualStyles();
    Application.SetCompatibleTextRenderingDefault(false);
@@ -123,8 +127,9 @@ static class Program {
 }
 
 class Options {
- internal string Portal,Player,SelfTestPage,SelfTest;
- internal bool Windowed,Debug;
+ internal string Portal,Player,SelfTestPage,SelfTest,InstallTarget,UpdateCheck;
+ internal int InstallPid;
+ internal bool Windowed,Debug,Restart,Elevated,Updated;
  internal const string Usage="Dinbox.exe [--windowed] [--player auto|web|vlc] [--debug] [--portal <url>]";
  internal static Options Parse(string[] args){
    var o=new Options();
@@ -136,6 +141,16 @@ class Options {
      else if(a=="--portal")o.Portal=next();
      else if(a=="--player"){o.Player=next().ToLowerInvariant();if(o.Player!="auto"&&o.Player!="web"&&o.Player!="vlc")throw new ArgumentException("--player is auto, web or vlc.");}
      else if(a=="--selftest"){o.SelfTestPage=next();o.SelfTest=next();o.Windowed=true;}
+     else if(a=="--install-update"){
+       o.InstallTarget=next();
+       int pid;
+       if(!int.TryParse(next(),out pid))throw new ArgumentException("--install-update needs a file and a process number.");
+       o.InstallPid=pid;
+     }
+     else if(a=="--restart")o.Restart=true;
+     else if(a=="--elevated")o.Elevated=true;
+     else if(a=="--updated")o.Updated=true;
+     else if(a=="--update-check")o.UpdateCheck=next();
      else throw new ArgumentException("Unknown option "+a+".");
    }
    return o;

@@ -1,6 +1,6 @@
 ﻿<#
 Builds build\Dinbox.exe (Dinbox for Windows): one standalone file with
-  - the Windows side of the Dinbox portal (Program.cs, MainForm.cs, Bridge.cs, Vlc.cs, Relay.cs, MemoryLog.cs, DisplayRate.cs, Clearance.cs);
+  - the Windows side of the Dinbox portal (Program.cs, MainForm.cs, Bridge.cs, Vlc.cs, Relay.cs, MemoryLog.cs, DisplayRate.cs, Clearance.cs, Updater.cs);
   - web\shim.js: the Android box's interface (AndroidApp) that the portal page talks to;
   - hls.js and mpegts.js: the browser player for HLS and MPEG-TS streams;
   - the Microsoft Edge WebView2 SDK (the WebView2 runtime itself comes with Windows 10 and 11);
@@ -189,13 +189,16 @@ $cscArgs = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/win32
     "/resource:$wv2Core,wv2core", "/resource:$wv2WinForms,wv2winforms", "/resource:$wv2Loader,wv2loader",
     '/resource:web\shim.js,shim', "/resource:$hlsJs,hls", "/resource:$mpegtsJs,mpegts", '/resource:THIRD-PARTY-NOTICES.md,notices')
 if (-not $NoVlc) { $cscArgs += "/resource:$vlcZip,vlc" }
-$cscArgs += @("/out:$exe", 'Program.cs', 'MainForm.cs', 'Bridge.cs', 'Vlc.cs', 'Relay.cs', 'MemoryLog.cs', 'DisplayRate.cs', 'Clearance.cs', (Join-Path $out 'BuildInfo.cs'))
+$cscArgs += @("/out:$exe", 'Program.cs', 'MainForm.cs', 'Bridge.cs', 'Vlc.cs', 'Relay.cs', 'MemoryLog.cs', 'DisplayRate.cs', 'Clearance.cs', 'Updater.cs', (Join-Path $out 'BuildInfo.cs'))
 Write-Host 'Compiling ...' -ForegroundColor Cyan
 & $csc @cscArgs
 if ($LASTEXITCODE) { throw 'Compilation failed.' }
 
 $size = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB)
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash
+# What Dinbox's updater reads from a release (Updater.cs): the version, the file and how to check it.
+$updateInfo = [ordered]@{ version = $Version; file = 'Dinbox.exe'; sha256 = $hash.ToLowerInvariant(); size = (Get-Item -LiteralPath $exe).Length }
+Set-Content -LiteralPath (Join-Path $out 'dinbox-update.json') -Value ($updateInfo | ConvertTo-Json) -Encoding ASCII
 $repoUrl = if ($env:GITHUB_REPOSITORY) { "https://github.com/$env:GITHUB_REPOSITORY" } else { 'https://github.com/tassadaru/Dinbox-Windows' }
 # This version's section of CHANGELOG.md ("## <version>" up to the next "## ") goes into the notes.
 $changes = @()

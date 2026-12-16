@@ -1,7 +1,8 @@
 # Builds Dinbox.exe on Windows with the C# compiler that comes with Windows, then runs its self-test
 # (tests/selftest.ps1: the real Dinbox.exe plays test streams; screenshots in the "selftest" artifact).
 # Every push: Dinbox.exe as a downloadable artifact.
-# A tag like v1.0.0 (or v0.2.0-beta, published as a pre-release): also publishes a GitHub release with Dinbox.exe.
+# A tag like v1.0.0 (or v0.2.0-beta, published as a pre-release): also publishes a GitHub release with Dinbox.exe
+# and dinbox-update.json, which Dinbox's updater reads (Updater.cs).
 name: Build
 
 on:
@@ -54,6 +55,7 @@ jobs:
           name: Dinbox-exe
           path: |
             build/Dinbox.exe
+            build/dinbox-update.json
             build/release-notes.md
 
       - uses: actions/upload-artifact@v6
@@ -81,10 +83,10 @@ jobs:
           $existing = @(gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
           if ($existing -contains $tag) {
             # Release made on GitHub's website (or a rebuild): add Dinbox.exe and the notes to it.
-            gh release upload $tag build/Dinbox.exe --clobber
+            gh release upload $tag build/Dinbox.exe build/dinbox-update.json --clobber
             gh release edit $tag --title $title --notes-file build/release-notes.md @extra
           } elseif ($env:RELEASE_TAG) {
             throw "There is no release $tag. Publish it on GitHub first (Releases, Draft a new release)."
           } else {
-            gh release create $tag build/Dinbox.exe --title $title --notes-file build/release-notes.md @extra
+            gh release create $tag build/Dinbox.exe build/dinbox-update.json --title $title --notes-file build/release-notes.md @extra
           }

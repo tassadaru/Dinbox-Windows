@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | fără actualizare automată / no automatic updates |
 | 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | canalele 4K pierdeau cadre / 4K channels dropped frames |
 | 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | „authorization key has expired” la fiecare 30 de minute / every 30 minutes |
 | 0.2.9-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | ceasul filmului se oprea la 15 s / the film's clock stopped at 15 s |
@@ -34,6 +35,32 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.13-beta
+
+**Română**
+
+* **Dinbox se actualizează singur.** La pornire (după 20 de secunde) și apoi la fiecare 6 ore, Dinbox caută pe
+  pagina Releases o versiune mai nouă. O descarcă în fundal și o verifică (mărime, SHA-256, numele
+  produsului). Dacă nu rulează nimic, te întreabă dacă vrei să repornească acum în versiunea nouă; altfel, sau
+  dacă spui nu, se instalează când închizi Dinbox. Dacă `Dinbox.exe` stă într-un dosar care cere drepturi de
+  administrator, Windows cere o dată permisiunea.
+* **F12 → Check for updates** caută imediat; **F12 → Update automatically** oprește căutarea automată.
+* Fiecare release are acum și `dinbox-update.json` (versiunea, SHA-256 și mărimea lui `Dinbox.exe`), pe care
+  îl citește actualizarea.
+
+**English**
+
+* **Dinbox updates itself.** When it starts (after 20 seconds) and then every 6 hours, Dinbox looks on the
+  Releases page for a newer version. It downloads it in the background and checks it (size, SHA-256, product
+  name). If nothing is playing, it asks whether to restart into the new version now; otherwise, or if you say
+  no, it installs when you close Dinbox. If `Dinbox.exe` sits in a folder that needs administrator rights,
+  Windows asks for permission once.
+* **F12 → Check for updates** looks right away; **F12 → Update automatically** turns the automatic checks off.
+* Every release now also carries `dinbox-update.json` (the version, SHA-256 and size of `Dinbox.exe`), which
+  the updater reads.
 
 ---
 

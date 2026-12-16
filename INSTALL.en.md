@@ -103,6 +103,10 @@ volume keys or the speaker icon).
   monitor and a 24 fps film, for example), Dinbox mixes two frames where they change, so that motion moves
   at an even pace. On from the start.
 * **Reload Dinbox**.
+* **Check for updates**: Dinbox looks for a new version on the Releases page. It also looks by itself when it
+  starts and every 6 hours; a new version downloads in the background and installs when you agree or when
+  you close Dinbox.
+* **Update automatically**: on from the start; untick it to look only when you choose.
 * **Open the log folder**: `dinbox.log` is there, useful when you ask for help.
 * **About Dinbox for Windows**: the version and this device's code.
 * **Exit**. **Alt+F4** works too.

@@ -41,6 +41,15 @@ Releases marked **Pre-release** are for testing. If something doesn't work, open
 The file is unsigned, so Windows may say *"Windows protected your PC"*: press **More info**, then
 **Run anyway**.
 
+### Updates
+
+Dinbox updates itself from these releases (0.2.13-beta and newer). It looks 20 seconds after it starts and
+then every 6 hours. A newer version downloads in the background and is checked (size, SHA-256, product name).
+If nothing is playing, Dinbox asks whether to restart into it now; otherwise, or if you say no, it installs
+when you close Dinbox. **F12 → Check for updates** looks right away; **F12 → Update automatically** turns the
+automatic checks off. If `Dinbox.exe` sits in a folder that needs administrator rights, Windows asks for
+permission once.
+
 ## Requirements
 
 * Windows 10 or 11, 64-bit, with .NET Framework 4.8 (built in).
@@ -75,6 +84,7 @@ The file is unsigned, so Windows may say *"Windows protected your PC"*: press **
 | `Dinbox.exe --player auto` / `web` / `vlc` | Choose the player (remembered) |
 | `Dinbox.exe --debug` | Developer tools (Ctrl+Shift+I), a copy of the portal's scripts in `portal-dump`, a longer log |
 | `Dinbox.exe --portal <address>` | Open another portal address (for testing) |
+| `Dinbox.exe --install-update <exe> <pid>` | Used by the updater: the new version replaces `<exe>` once process `<pid>` has closed |
 
 ## Where things are kept
 
@@ -84,6 +94,8 @@ All in `%LOCALAPPDATA%\DinboxWindows`:
 * `settings.txt`: full screen, player, volume, matching the screen to the film (`matchrate`), the portal's page size (`viewport`), and this PC's device identity for the portal
   (`device.id`, `device.serial`, `device.mac`). The identity is made up at random on the first start and
   then kept, so the portal always sees the same device; the PC's real MAC address is never sent.
+* `update\`: a downloaded update until it's installed. `settings.txt` keys: `autoupdate=0` turns automatic
+  checks off.
 * `portal-settings.json`: what the portal saves on the "box" (its SettingsSet/SettingsGet).
 * `dinbox.log` (and `dinbox.old.log`): what happened, for troubleshooting. It never holds the portal's saved
   settings (account, password) or the streams' access codes, so it's safe to attach to an issue.
@@ -119,7 +131,10 @@ a test page that calls it like the portal does; it also checks that a 403 check 
 screenshots are kept with the run. `tests/page_test.py` tests the page side
 (`web/shim.js`) in Google Chrome on any system.
 
-A tag `vX.Y.Z` (or a release published on GitHub) builds the release and attaches `Dinbox.exe`.
+A tag `vX.Y.Z` (or a release published on GitHub) builds the release and attaches `Dinbox.exe` and
+`dinbox-update.json` (version, SHA-256, size), which installed copies of Dinbox read to update themselves.
+The release's version comes from its tag (`v0.3b` is 0.3.0-b), and it is offered only to copies with a lower
+version, so tag each release higher than the last one.
 
 ## Credits and licences
 
