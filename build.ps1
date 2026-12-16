@@ -184,7 +184,7 @@ Set-Content -LiteralPath (Join-Path $out 'BuildInfo.cs') -Value $info -Encoding 
 
 $exe = Join-Path $out 'Dinbox.exe'
 $cscArgs = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/win32icon:Dinbox.ico',
-    '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
+    '/r:System.Web.Extensions.dll', '/r:System.Management.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
     "/r:$wv2Core", "/r:$wv2WinForms",
     "/resource:$wv2Core,wv2core", "/resource:$wv2WinForms,wv2winforms", "/resource:$wv2Loader,wv2loader",
     '/resource:web\shim.js,shim', "/resource:$hlsJs,hls", "/resource:$mpegtsJs,mpegts", '/resource:THIRD-PARTY-NOTICES.md,notices')
