@@ -227,10 +227,11 @@ sealed class Relay : IDisposable {
 
  // ---- a piece of video over several connections at once
  // Through a VPN or a long way (100 ms), one connection may carry only a few Mbit/s however fast the line is,
- // less than a 4K channel needs. A piece is asked in 1 MB parts, up to 6 at a time, and handed to the player in
+ // less than a channel needs. A piece is asked in 256 KB parts, up to 8 at a time, and handed to the player in
  // order as they arrive. (A server that ignores ranges answers 200 to the first ask: then it comes in one go.)
- const long Chunk=1048576;
- const int Streams=6;
+ // A part that fails is asked again, up to 3 times.
+ const long Chunk=262144;   // 256 KB: an HD piece (2 MB) splits into 8 parts too
+ const int Streams=8;
  static long TotalOf(string contentRange){
    var m=Regex.Match(contentRange??"",@"/(\d+)\s*$");
    long t;
@@ -249,7 +250,9 @@ sealed class Relay : IDisposable {
    int next=0,used=1;
    while(next<parts.Count&&running.Count<Streams){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;used++;}
    while(running.Count>0&&!stopped){
-     var data=running.Dequeue().Result;   // in order; the others keep coming meanwhile
+     byte[] data;
+     try{data=running.Dequeue().Result;}   // in order; the others keep coming meanwhile
+     catch(AggregateException e){throw e.InnerException??e;}
      client.Write(data,0,data.Length);
      sent+=data.Length;
      if(next<parts.Count){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;}
