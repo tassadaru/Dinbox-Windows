@@ -66,7 +66,7 @@ if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy 
 
 # memory.csv: a row every 15 s, with the page's JavaScript heap while the self-test page was open.
 $memCopy = Join-Path $Out 'memory.csv'
-$rows = if (Test-Path -LiteralPath $memCopy) { @(Import-Csv -LiteralPath $memCopy) } else { @() }
+$rows = @(if (Test-Path -LiteralPath $memCopy) { Import-Csv -LiteralPath $memCopy })
 $withPage = @($rows | Where-Object { $_.page_js_mb -and $_.page_dom_nodes })
 if ($rows.Count -ge 2 -and $withPage.Count -ge 1) { Write-Host "PASS Memory is recorded: $($rows.Count) rows, last: Dinbox $($rows[-1].dinbox_private_mb) MB, WebView2 $($rows[-1].webview2_total_mb) MB, page JS $($withPage[-1].page_js_mb) MB" }
 else { Write-Host "FAIL Memory is recorded: $($rows.Count) rows, $($withPage.Count) with page values"; if ($code -eq 0) { $code = 1 } }

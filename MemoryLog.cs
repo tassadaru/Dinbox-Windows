@@ -18,7 +18,7 @@ sealed class MemoryLog : IDisposable {
  const double MB=1024*1024;
  readonly MainForm form;
  readonly CoreWebView2Environment env;
- readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=15000};
+ readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=3000};   // first row soon, then every 15 s
  readonly JavaScriptSerializer json=new JavaScriptSerializer();
  Dictionary<string,object> player;   // the page's last answer
  bool busy;
@@ -26,7 +26,7 @@ sealed class MemoryLog : IDisposable {
  internal MemoryLog(MainForm form,CoreWebView2Environment env){
    this.form=form;
    this.env=env;
-   timer.Tick+=delegate{Sample();};
+   timer.Tick+=delegate{timer.Interval=15000;Sample();};
    timer.Start();
  }
 
