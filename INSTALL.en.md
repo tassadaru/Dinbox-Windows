@@ -82,7 +82,7 @@ You watch exactly as on the TV box. The keyboard is the remote:
 | **Ctrl+R** or **F5** | Reload the portal |
 
 The mouse works too: **a click selects** what's under the pointer (just moving over things doesn't move the
-selection), and the mouse's "back" button (if it has one) is **Back**. While a film plays full size, move the
+selection), and a **right click** or the mouse's "back" button (if it has one) is **Back**. While a film plays full size, move the
 mouse: a **✕** appears top right that takes you out of the film (like **Back**). The pointer and the button
 disappear after 3 seconds without movement. Change the volume in Windows (the keyboard's
 volume keys or the speaker icon).

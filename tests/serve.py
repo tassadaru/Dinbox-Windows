@@ -28,6 +28,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == '/challenge.html':
             with open(os.path.join(root, 'challenge.html'), 'rb') as f:
                 return self.send_body(403, f.read(), 'text/html; charset=utf-8')
+        if path.startswith('/media/'):   # who asked for the video: the browser, the relay or VLC
+            with open(os.path.join(root, 'media-requests.txt'), 'a', encoding='utf-8') as f:
+                f.write((self.headers.get('User-Agent') or '') + '\n')
         return super().do_GET()
 
     def log_message(self, *a):

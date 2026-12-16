@@ -107,6 +107,11 @@ def mouse_checks(page):
     out.append(('Hovering with the mouse selects nothing', hovered == [], str(hovered)))
     want = clicked[:1] == ['B:mouseover'] and 'B:click' in clicked and not any(e.startswith('A:') for e in clicked)
     out.append(('A click selects what is under the pointer', want, str(clicked)))
+    page.evaluate("window.__m = []; window.__k0 = keys.length")
+    page.mouse.click(790, 465, button='right')
+    page.wait_for_timeout(200)
+    right = page.evaluate('[keys.slice(window.__k0), window.__m.slice()]')
+    out.append(('A right click is Back', right[0] == [4] and not any(e.endswith(':click') for e in right[1]), str(right)))
     page.evaluate("document.querySelectorAll('.mtest').forEach(e => e.remove())")
     # The close button over a playing film
     page.evaluate('''() => { window.__keys0 = keys.length; window.__t0 = Date.now(); AndroidApp.CallSub('VideoLoadChannel', true, media + 'hls/index.m3u8'); }''')

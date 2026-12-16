@@ -44,6 +44,12 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   închide (cel mult 3 secunde).
 * `dinbox.log` notează numele apelurilor portalului către serverul lui și rezultatul (fără adrese, coduri
   sau valori), ca să se vadă când salvează poziția și de ce ar încheia o sesiune.
+* **Eroarea „authorization key has expired”:** fluxurile video (prin releu și VLC) plecau cu identitatea
+  unui telefon Android, iar portalul cu cea a browserului Windows, așa că furnizorul vedea aceeași sesiune pe
+  două dispozitive. Acum toate pleacă cu identitatea browserului.
+* **Clic dreapta = Înapoi.**
+* Potrivirea ecranului cu filmul așteaptă o măsurare stabilă a filmului (o primă citire greșită schimba
+  ecranul degeaba).
 
 **English**
 
@@ -53,6 +59,12 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   closes (3 seconds at most).
 * `dinbox.log` records the names of the portal's calls to its server and their result (no addresses, codes
   or values), to see when it saves the position and why it might end a session.
+* **The "authorization key has expired" error:** the video streams (through the relay and VLC) went out
+  with an Android phone's identity and the portal with the Windows browser's, so the provider saw one session
+  on two devices. Everything now goes out with the browser's identity.
+* **Right click = Back.**
+* Matching the screen to the film waits for a steady reading of the film's rate (a wrong first reading
+  switched the screen for nothing).
 
 ---
 

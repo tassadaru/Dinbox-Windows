@@ -17,6 +17,7 @@ $site = Join-Path $Out 'site'
 $media = Join-Path $site 'media'
 New-Item -ItemType Directory -Path (Join-Path $media 'hls') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'selftest.html'), (Join-Path $PSScriptRoot 'challenge.html') -Destination $site -Force
+Remove-Item -LiteralPath (Join-Path $site 'media-requests.txt') -Force -ErrorAction SilentlyContinue
 
 $src = @('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '12')
 $jobs = @(
@@ -70,6 +71,12 @@ $rows = @(if (Test-Path -LiteralPath $memCopy) { Import-Csv -LiteralPath $memCop
 $withPage = @($rows | Where-Object { $_.page_js_mb -and $_.page_dom_nodes })
 if ($rows.Count -ge 2 -and $withPage.Count -ge 1) { Write-Host "PASS Memory is recorded: $($rows.Count) rows, last: Dinbox $($rows[-1].dinbox_private_mb) MB, WebView2 $($rows[-1].webview2_total_mb) MB, page JS $($withPage[-1].page_js_mb) MB" }
 else { Write-Host "FAIL Memory is recorded: $($rows.Count) rows, $($withPage.Count) with page values"; if ($code -eq 0) { $code = 1 } }
+
+# Every video request (browser, relay, VLC) went out with the browser's identity, never an Android one.
+$requests = Join-Path $site 'media-requests.txt'
+$agents = @(if (Test-Path -LiteralPath $requests) { Get-Content -LiteralPath $requests | Sort-Object -Unique })
+if ($agents.Count -and -not ($agents | Where-Object { $_ -match 'Android' })) { Write-Host "PASS Video requests use the browser's identity: $($agents -join ' | ')" }
+else { Write-Host "FAIL Video requests use the browser's identity: $($agents -join ' | ')"; if ($code -eq 0) { $code = 1 } }
 
 # The choice of refresh rate for typical screens (switching itself needs a real screen).
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'rate choice test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The screen rate chosen for films' }

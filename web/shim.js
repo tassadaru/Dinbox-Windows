@@ -390,7 +390,8 @@
   // holds: how many screen refreshes each film frame stayed up. A 24 fps film on a 60 Hz screen alternates
   // 2 and 3 (even); anything else (1, or 4 and more) is an uneven frame, which shows as stutter.
   var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0, durs: [], posted: 0 };
-  function newStream() { smooth.fps = 0; smooth.durs = []; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
+  function newStream() { smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
+  function median(list) { var a = list.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
     video.requestVideoFrameCallback(function frame(now, md) {
@@ -407,15 +408,18 @@
           // The film's frame rate: the median frame duration of the last 48 frames (exact for a film,
           // steady while the stream starts).
           smooth.durs.push(filmMs);
-          if (smooth.durs.length > 48) smooth.durs.shift();
-          var sorted = smooth.durs.slice().sort(function (a, b) { return a - b; });
-          smooth.fps = 1000 / sorted[sorted.length >> 1];
+          if (smooth.durs.length > 96) smooth.durs.shift();
+          var recent = smooth.durs.slice(-48), older = smooth.durs.length >= 96 ? smooth.durs.slice(0, 48) : null;
+          var mRecent = median(recent);
+          smooth.fps = 1000 / mRecent;
+          // steady: the last two stretches of 48 frames have the same frame duration (within 0.5 %)
+          smooth.steady = !!(older && Math.abs(median(older) - mRecent) / mRecent < 0.005);
           if (shown > filmMs * 1.75 + 4) smooth.late++;
         }
       }
       smooth.last = now; smooth.lastMedia = md.mediaTime;
       // The film's frame rate, once steady (2 s of frames), so that Dinbox.exe can match the screen to it.
-      if (cur && cur.engine !== 'vlc' && smooth.fps && smooth.durs.length >= 48 && Math.abs(smooth.fps - smooth.posted) / smooth.fps > 0.01) {
+      if (cur && cur.engine !== 'vlc' && smooth.fps && smooth.steady && Math.abs(smooth.fps - smooth.posted) / smooth.fps > 0.01) {
         smooth.posted = smooth.fps;
         post({ t: 'fps', fps: Math.round(smooth.fps * 1000) / 1000, engine: cur.engine });
       }
@@ -813,7 +817,20 @@
   }, true);
   window.addEventListener('mouseup', function (e) {
     if (e.button === 3) { stop(e); appKey(4); }   // the mouse's back button
+    else if (e.button === 2 && e.isTrusted && !typingTarget(e.target)) stop(e);
   }, true);
+  // Right click = Back (the right button's own presses stay away from the portal).
+  window.addEventListener('mousedown', function (e) {
+    if (e.button === 2 && e.isTrusted && !typingTarget(e.target)) stop(e);
+  }, true);
+  window.addEventListener('contextmenu', function (e) {
+    if (!e.isTrusted) return;
+    e.preventDefault();
+    if (typingTarget(e.target)) return;
+    e.stopImmediatePropagation();
+    appKey(4);
+  }, true);
+  function typingTarget(el) { return editable(el); }
 
   // ------------------------------------------------------------------ mouse: no hover, a click selects
 

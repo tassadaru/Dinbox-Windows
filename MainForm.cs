@@ -19,7 +19,7 @@ class MainForm : Form {
  internal int ExitCode;
  internal CoreWebView2 Core;
  internal Bridge Bridge;
- internal string UserAgent;   // Android-style, for the stream servers (VLC and the relay); the portal page keeps the browser's own
+ internal string UserAgent;   // the browser's own, also for the stream servers (VLC and the relay)
  internal Relay Relay;
  internal MemoryLog Memory;
  readonly WebView2 web=new WebView2();
@@ -103,9 +103,8 @@ class MainForm : Form {
      LayoutPage();
      Bridge=new Bridge(this,env);
      Memory=new MemoryLog(this,env);
-     string chrome=Regex.Match(env.BrowserVersionString??"","^\\d+").Value;
-     if(chrome.Length==0)chrome="130";
-     UserAgent=Program.Setting("useragent")??("Mozilla/5.0 (Linux; Android 11; DinboxWindows Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/"+chrome+".0.0.0 Safari/537.36");
+     // Streams (relay, VLC) go out with the browser's own identity: the provider sees one device.
+     UserAgent=Program.Setting("useragent")??Core.Settings.UserAgent;
      try{Relay=new Relay(UserAgent);}catch(Exception e){Log("stream relay didn't start: "+e.Message);}
      var s=Core.Settings;
      s.AreDevToolsEnabled=Program.Opt.Debug;

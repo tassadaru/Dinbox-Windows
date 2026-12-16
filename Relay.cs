@@ -135,7 +135,11 @@ sealed class Relay : IDisposable {
    try{
      var req=(HttpWebRequest)WebRequest.Create(url);
      req.Method=method;
-     req.UserAgent=userAgent;
+     // The same identity the browser itself sends (the provider sees one device, not two).
+     string ua,referer,language;
+     req.UserAgent=inHeaders.TryGetValue("User-Agent",out ua)?ua:userAgent;
+     if(inHeaders.TryGetValue("Referer",out referer)&&referer.StartsWith("https://")&&!referer.Contains("127.0.0.1"))req.Referer=referer;
+     if(inHeaders.TryGetValue("Accept-Language",out language))req.Headers["Accept-Language"]=language;
      req.AllowAutoRedirect=true;
      req.MaximumAutomaticRedirections=10;
      req.Timeout=20000;
