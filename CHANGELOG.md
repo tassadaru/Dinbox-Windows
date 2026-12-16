@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.3.0-b (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-b / internal test, included in 0.3.0-b |
 | 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | fără actualizare automată / no automatic updates |
 | 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | canalele 4K pierdeau cadre / 4K channels dropped frames |
 | 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | „authorization key has expired” la fiecare 30 de minute / every 30 minutes |
@@ -35,6 +36,51 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.0-b
+
+**Română**
+
+Prima versiune publică a noului Dinbox pentru Windows: portalul Dinbox direct într-o fereastră Windows
+(Microsoft Edge WebView2), fără emulator Android. Înlocuiește 0.1.0-beta. Conține tot ce au testat
+versiunile 0.2.0–0.2.13 (detalii mai jos):
+
+* **Același portal și același cont ca pe TV box**, pe tot ecranul sau în fereastră, mărit cât fereastra.
+* **Playerul browserului** pentru majoritatea canalelor și **VLC inclus** pentru restul (MPEG-2, AC-3...),
+  ales singur.
+* **Mișcare fluentă:** ecranul trece pe frecvența filmului când o are (23,976 / 24 / 50 Hz); pe un monitor
+  doar de 60 Hz, Dinbox amestecă cadrele ca mișcarea să meargă în ritm egal (se oprește singur pe canalele
+  4K cu care playerul nu ține pasul). Decodare video pe placa video.
+* **Fără „The authorization key has expired”:** verificarea Cloudflare a portalului se reface singură în
+  fundal la fiecare 30 de minute, fără să se oprească filmul.
+* **Filmele reiau de unde ai rămas**, iar ceasul și bara filmului merg până la capăt.
+* **Mouse:** clic = alege, clic dreapta = Înapoi, ✕ peste film = Înapoi. Tastatura e telecomanda.
+* **Se actualizează singur** de acum înainte, din pagina Releases.
+* Jurnalul (`dinbox.log`) nu conține niciodată parola, contul sau codurile fluxurilor.
+
+Dacă ai 0.1.0-beta: descarcă `Dinbox.exe` de aici o dată; de acum încolo se actualizează singur.
+
+**English**
+
+The first public release of the new Dinbox for Windows: the Dinbox portal right in a Windows window (Microsoft
+Edge WebView2), no Android emulator. It replaces 0.1.0-beta. It holds everything versions 0.2.0–0.2.13 tested
+(details below):
+
+* **The same portal and account as on the TV box**, full screen or in a window, enlarged to the window.
+* **The browser player** for most channels and **VLC built in** for the rest (MPEG-2, AC-3...), chosen by itself.
+* **Smooth motion:** the screen switches to the film's rate when it offers it (23.976 / 24 / 50 Hz); on a
+  60 Hz-only monitor, Dinbox mixes frames so that motion moves at an even pace (it steps aside on 4K channels
+  the player can't keep up with). Video is decoded on the graphics card.
+* **No more "The authorization key has expired":** the portal's Cloudflare check renews itself in the
+  background every 30 minutes, without stopping the film.
+* **Films resume where you left off**, and the film's clock and bar run to the end.
+* **Mouse:** click = select, right click = Back, ✕ over the film = Back. The keyboard is the remote.
+* **Updates itself** from now on, from the Releases page.
+* The log (`dinbox.log`) never holds the password, the account or the streams' codes.
+
+If you have 0.1.0-beta: download `Dinbox.exe` from here once; from then on it updates itself.
 
 ---
 

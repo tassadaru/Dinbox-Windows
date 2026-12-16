@@ -84,7 +84,8 @@ jobs:
           if ($existing -contains $tag) {
             # Release made on GitHub's website (or a rebuild): add Dinbox.exe and the notes to it.
             gh release upload $tag build/Dinbox.exe build/dinbox-update.json --clobber
-            gh release edit $tag --title $title --notes-file build/release-notes.md @extra
+            # (its pre-release box stays as it was ticked on the website)
+            gh release edit $tag --title $title --notes-file build/release-notes.md
           } elseif ($env:RELEASE_TAG) {
             throw "There is no release $tag. Publish it on GitHub first (Releases, Draft a new release)."
           } else {
