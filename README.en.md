@@ -72,58 +72,146 @@ permission once.
 
 ## Version history
 
-Newest first. Each version holds everything in the ones below it. Details of every test version:
+Newest first; each version says only what it adds to the one below it, and holds everything before it. Versions
+without a tag were internal tests, included in the next published one. All the details:
 [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.5"></a>
-### 0.3.5-beta (latest): smooth 4K, even through a VPN
+### 0.3.5-beta (`v0.3.5b`, latest): smooth 4K, even through a VPN
 
-* **4K channels no longer stop.** Video pieces now come in parts over up to 6 connections at once, like a
-  speed test. Through a VPN, one connection carried only a few Mbit/s, too little for 4K, and the picture
-  stopped for a few seconds. The relay connects straight to the video server, still over IPv4 only.
-* **4K starts without dropped frames:** smooth motion no longer starts for 4K pictures.
+* **Video comes over up to 6 connections at once**, in 1 MB parts, like a speed test. Through a VPN, one
+  connection carried only a few Mbit/s, too little for 4K, and the picture stopped for a few seconds.
+
+<a name="v0.3.4"></a>
+### 0.3.4-beta (internal test): 4K stops less often and starts without dropped frames
+
+* The relay connects to the video server directly, over IPv4, and keeps its connections (since 0.3.2 it went
+  through the proxy, on a new connection for every piece, and the 4K buffer ran dry).
+* Smooth motion no longer starts for 4K pictures (it started and dropped frames for a few seconds).
+* `dinbox.log` notes pieces of video that arrive slowly.
 
 <a name="v0.3.3"></a>
-### 0.3.3-beta: the mouse wheel scrolls the titles
+### 0.3.3-beta (`v0.3.3b`): the mouse wheel scrolls the titles
 
-* **The wheel scrolls the part under the pointer.** In films (VOD), the wheel only changed the selection in the
-  menu on the left, even with the mouse over the titles. It now scrolls the titles (or whatever part is under
-  the pointer).
+* **The wheel scrolls the part under the pointer.** In films (VOD) it only changed the selection in the menu on
+  the left, even with the mouse over the titles.
 
 <a name="v0.3.2"></a>
-### 0.3.2-beta: encrypted data, IPv4 only, the update shows
+### 0.3.2-beta (`v0.3.2b`): encrypted data, IPv4 only, the update shows
 
-* **Saved data is encrypted** with Windows' data protection (DPAPI) for your Windows user: the account and
-  password the portal saves can't be read from a copy of the folder, on another PC or by another user. The old
-  plain file is moved in once and then deleted.
-* **IPv4 only.** Over IPv6, Dinbox sometimes had big problems. Everything (the portal, Cloudflare's check,
-  streams, updates, VLC) now goes over IPv4 only.
-* **The update shows from the start:** a note appears as soon as a new version is found, and a cut-short
-  download carries on where it stopped.
+* **Saved data is encrypted** (DPAPI, for your Windows user): the account and password the portal saves can't be
+  read from a copy of the folder, on another PC or by another user.
+* **IPv4 only** for everything that goes out (portal, Cloudflare, video, updates, VLC).
+* **The update shows from the start** (a note as soon as it's found), and a cut-short download carries on.
 
 <a name="v0.3.1"></a>
-### 0.3.1-beta: name and version under the ID, updates no longer go unnoticed
+### 0.3.1-beta (`v0.3.1b`): name and version under the ID
 
 * **"Dinbox for Windows" and its version** show on the start screen, under the account number.
-* **The update shows even when a channel starts right away:** a note over the picture, and the question once
-  you stop watching.
+* **The update shows even when a channel starts right away:** a note over the picture, and the question once you
+  stop watching.
 
 <a name="v0.3.0"></a>
-### 0.3.0-beta: the first public release of the new Dinbox for Windows
+### 0.3.0-beta (`v0.3b`): the first public release of the new Dinbox for Windows
 
-* **The Dinbox portal right in a Windows window** (Microsoft Edge WebView2), no Android emulator, with the same
-  account as on the TV box. It replaces 0.1.0-beta.
-* **The browser player** for most channels and **VLC built in** for the rest, chosen by itself.
-* **Smooth motion:** the screen switches to the film's rate when it offers it; on a 60 Hz-only monitor, Dinbox
-  mixes frames so motion moves at an even pace. Video is decoded on the graphics card.
-* **No more "The authorization key has expired":** Cloudflare's check renews itself in the background.
-* **Films resume where you left off;** the film's clock and bar run to the end.
-* **Mouse:** click = select, right click = Back, ✕ over the film = Back. The keyboard is the remote.
-* **Updates itself** from the Releases page.
+* Publishes everything 0.2.0–0.2.13 tested (below): the portal in a Windows window, no emulator.
+* Replaces 0.1.0-beta; from here on Dinbox updates itself.
 
-### 0.1.0-beta: the first version (with an Android emulator)
+### 0.2.13-beta (internal test): updates itself
 
-* Dinbox ran in an Android emulator on Windows. Replaced by 0.3.0-beta.
+* Looks for new versions at start and every 6 hours, downloads and checks them, then installs when you agree or
+  when you close Dinbox. **F12 → Check for updates** / **Update automatically**.
+* The README is in Romanian (with the English one alongside).
+
+### 0.2.12-beta (internal test): 4K without frames dropped by smooth motion
+
+* Smooth motion turns itself off on channels the player can't keep up with; dropped frames go in the log.
+
+### 0.2.11-beta (internal test): no more "The authorization key has expired"
+
+* The portal's Cloudflare check (good for 30 minutes) renews itself in the background, without stopping the film.
+
+### 0.2.10-beta (internal test): the film's clock runs to the end, smooth motion on 60 Hz
+
+* The film's length reaches the portal in milliseconds (a 4-hour film showed as 15 seconds and the clock stopped).
+* **Smooth motion** on screens without the film's rate: Dinbox mixes two frames where they change.
+
+### 0.2.9-beta (internal test): films resume where you left off, right click = Back
+
+* The position in a film is kept after it stops and when Dinbox closes, so the portal saves it.
+* Streams go out with the same identity as the browser; **right click = Back**.
+
+### 0.2.8-beta (internal test): the mouse selects only on a click, ✕ over the film
+
+* Moving the mouse no longer moves the selection; a click selects. A **✕** over the film is Back.
+
+### 0.2.7-beta (internal test): the screen switches to the film's rate
+
+* Full screen or maximised, the screen switches to 23.976 / 24 / 50 Hz to suit the film, as a TV box does.
+
+### 0.2.6-beta (internal test): VLC decodes on the graphics card
+
+* VLC uses the graphics card when it can; the log notes the graphics card and the screen's refresh rates.
+
+### 0.2.5-beta (internal test): less stutter
+
+* Mouse moves and the portal's repeated commands no longer redraw the page for nothing; `memory.csv` also records
+  how smoothly the film plays.
+
+### 0.2.4-beta (internal test): the memory log
+
+* `memory.csv` records memory use every 15 seconds, to spot leaks.
+
+### 0.2.3-beta (internal test): Fit shape from the start, no password in the log
+
+* Channels and films start with the Fit shape, not stretched.
+* The log no longer holds the account, password or stream codes (and they're removed from old logs).
+
+### 0.2.2-beta (internal test): the portal fills the window
+
+* The portal (a fixed 1280×720 page) is enlarged to the window, as on the TV.
+
+### 0.2.1-beta (internal test): the "Verify you are human" check no longer reloads
+
+* Dinbox shows the site the Windows browser it really is, so the portal's check passes.
+
+### 0.2.0-beta (internal test): the new Dinbox for Windows, no emulator
+
+* The Dinbox portal right in a Windows window (Microsoft Edge WebView2), with the same account as on the TV box.
+* Channels play under the portal's menus: the browser player for most, built-in VLC for the rest.
+* The keyboard is the remote; **F11** full screen, **F12** the Dinbox menu. No Android emulator, no Dinbox Live.
+
+### 0.1.7-beta: the emulator starts even after a failed attempt
+
+* A process left over from the emulator no longer blocks the next start.
+
+### 0.1.6-beta (internal test): a separately installed `adb` no longer takes over
+
+* Dinbox uses only its own Android tools; a dropped connection no longer switches to Dinbox Live for good.
+
+### 0.1.5-beta (internal test): other Android programs no longer interfere
+
+* Dinbox reconnects to the emulator before every install and logs which program interferes.
+
+### 0.1.4-beta (internal test): the emulator is found even when Windows blocks its ports
+
+* Dinbox picks ports Windows doesn't reserve.
+
+### 0.1.3-beta (internal test): Android opens Dinbox by itself
+
+* *Dinbox Home* becomes the home screen of the Android in the emulator and opens Dinbox at start.
+
+### 0.1.2-beta (internal test): the running emulator is found straight away
+
+* Dinbox no longer waits 8 minutes for an emulator that was already running.
+
+### 0.1.1-beta (internal test): installing on the first start
+
+* Android no longer refuses the install on the first start; new install guides, in Romanian and English.
+
+### 0.1.0-beta (`v0.1b`): the first version
+
+* One `Dinbox.exe` with two modes: the Android app in an emulator on the PC, and a Windows player (Dinbox Live).
 
 ## Requirements
 

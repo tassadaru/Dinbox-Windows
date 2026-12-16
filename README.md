@@ -72,57 +72,146 @@ drepturi de administrator, Windows cere o dată permisiunea.
 
 ## Istoricul versiunilor
 
-De la cea mai nouă la cea mai veche. Fiecare versiune conține tot ce au cele de sub ea. Detalii pentru
-fiecare versiune de test: [CHANGELOG.md](CHANGELOG.md).
+De la cea mai nouă la cea mai veche; fiecare versiune spune doar ce aduce în plus față de cea de sub ea și le
+conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incluse în următoarea publicată. Toate
+detaliile: [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.5"></a>
-### 0.3.5-beta (cea mai nouă): 4K fluid și printr-un VPN
+### 0.3.5-beta (`v0.3.5b`, cea mai nouă): 4K fluid și printr-un VPN
 
-* **Canalele 4K nu se mai opresc.** Bucățile de video vin acum în părți, pe până la 6 conexiuni deodată, ca la
-  un test de viteză. Printr-un VPN, o singură conexiune ducea doar câțiva Mbit/s, prea puțin pentru 4K, iar
-  imaginea se oprea câteva secunde. Releul se conectează direct la serverul video, tot doar prin IPv4.
-* **4K pornește fără cadre pierdute:** mișcarea fluentă nu mai pornește pentru imagini 4K.
+* **Video vine pe până la 6 conexiuni deodată**, în părți de 1 MB, ca la un test de viteză. Printr-un VPN, o
+  singură conexiune ducea doar câțiva Mbit/s, prea puțin pentru 4K, iar imaginea se oprea câteva secunde.
+
+<a name="v0.3.4"></a>
+### 0.3.4-beta (test intern): 4K se oprește mai rar, pornește fără cadre pierdute
+
+* Releul se conectează direct, prin IPv4, la serverul video și își păstrează conexiunile (de la 0.3.2 trecea
+  prin proxy, pe o conexiune nouă la fiecare bucată, iar la 4K bufferul se golea).
+* Mișcarea fluentă nu mai pornește pentru imagini 4K (pornea și pierdea cadre câteva secunde).
+* `dinbox.log` notează bucățile de video care vin încet.
 
 <a name="v0.3.3"></a>
-### 0.3.3-beta: rotița mouse-ului derulează titlurile
+### 0.3.3-beta (`v0.3.3b`): rotița mouse-ului derulează titlurile
 
-* **Rotița derulează partea de sub cursor.** La filme (VOD), rotița schimba doar selecția din meniul din
-  stânga, chiar cu mouse-ul deasupra titlurilor. Acum derulează titlurile (sau orice parte e sub cursor).
+* **Rotița derulează partea de sub cursor.** La filme (VOD) schimba doar selecția din meniul din stânga, chiar
+  cu mouse-ul deasupra titlurilor.
 
 <a name="v0.3.2"></a>
-### 0.3.2-beta: date criptate, doar IPv4, actualizarea se vede
+### 0.3.2-beta (`v0.3.2b`): date criptate, doar IPv4, actualizarea se vede
 
-* **Datele salvate sunt criptate** cu protecția datelor din Windows (DPAPI), pentru utilizatorul tău de
-  Windows: contul și parola salvate de portal nu se pot citi dintr-o copie a dosarului, pe alt PC sau de alt
-  utilizator. Fișierul vechi, necriptat, e mutat o dată și apoi șters.
-* **Doar IPv4.** Peste IPv6, Dinbox avea uneori probleme mari. Acum totul (portalul, verificarea Cloudflare,
-  fluxurile, actualizările, VLC) merge doar prin IPv4.
-* **Actualizarea se vede de la început:** o notă apare imediat ce e găsită o versiune nouă, iar o descărcare
-  întreruptă continuă de unde a rămas.
+* **Datele salvate sunt criptate** (DPAPI, pentru utilizatorul tău de Windows): contul și parola salvate de
+  portal nu se pot citi dintr-o copie a dosarului, pe alt PC sau de alt utilizator.
+* **Doar IPv4** pentru tot ce iese pe internet (portal, Cloudflare, video, actualizări, VLC).
+* **Actualizarea se vede de la început** (o notă imediat ce e găsită), iar o descărcare întreruptă continuă.
 
 <a name="v0.3.1"></a>
-### 0.3.1-beta: numele și versiunea sub ID, actualizarea nu mai trece neobservată
+### 0.3.1-beta (`v0.3.1b`): numele și versiunea sub ID
 
 * **„Dinbox for Windows” și versiunea** apar pe ecranul de start, sub numărul contului.
 * **Actualizarea se vede și când pornește direct un canal:** o notă peste imagine, iar întrebarea vine când te
   oprești din privit.
 
 <a name="v0.3.0"></a>
-### 0.3.0-beta: prima versiune publică a noului Dinbox pentru Windows
+### 0.3.0-beta (`v0.3b`): prima versiune publică a noului Dinbox pentru Windows
 
-* **Portalul Dinbox direct într-o fereastră Windows** (Microsoft Edge WebView2), fără emulator Android, cu
-  același cont ca pe TV box. Înlocuiește 0.1.0-beta.
-* **Playerul browserului** pentru majoritatea canalelor și **VLC inclus** pentru restul, ales singur.
-* **Mișcare fluentă:** ecranul trece pe frecvența filmului când o are; pe un monitor doar de 60 Hz, Dinbox
-  amestecă cadrele ca mișcarea să meargă în ritm egal. Decodare video pe placa video.
-* **Fără „The authorization key has expired”:** verificarea Cloudflare se reface singură în fundal.
-* **Filmele reiau de unde ai rămas;** ceasul și bara filmului merg până la capăt.
-* **Mouse:** clic = alege, clic dreapta = Înapoi, ✕ peste film = Înapoi. Tastatura e telecomanda.
-* **Se actualizează singur** din pagina Releases.
+* Publică tot ce au testat 0.2.0–0.2.13 (mai jos): portalul într-o fereastră Windows, fără emulator.
+* Înlocuiește 0.1.0-beta; de aici încolo Dinbox se actualizează singur.
 
-### 0.1.0-beta: prima versiune (cu emulator Android)
+### 0.2.13-beta (test intern): se actualizează singur
 
-* Dinbox rula într-un emulator Android pe Windows. Înlocuită de 0.3.0-beta.
+* Caută versiuni noi la pornire și la fiecare 6 ore, le descarcă și le verifică, apoi se instalează când accepți
+  sau când închizi Dinbox. **F12 → Check for updates** / **Update automatically**.
+* README-ul e în română (cu varianta în engleză).
+
+### 0.2.12-beta (test intern): 4K fără cadre pierdute din cauza mișcării fluente
+
+* Mișcarea fluentă se oprește singură pe canalele cu care playerul nu ține pasul; cadrele pierdute apar în jurnal.
+
+### 0.2.11-beta (test intern): fără „The authorization key has expired”
+
+* Verificarea Cloudflare a portalului (valabilă 30 de minute) se reface singură în fundal, fără să se oprească filmul.
+
+### 0.2.10-beta (test intern): ceasul filmului merge până la capăt, mișcare fluentă pe 60 Hz
+
+* Lungimea filmului ajunge la portal în milisecunde (un film de 4 ore apărea de 15 secunde și ceasul se oprea).
+* **Mișcare fluentă** pe ecranele care nu au frecvența filmului: Dinbox amestecă două cadre acolo unde se schimbă.
+
+### 0.2.9-beta (test intern): filmele reiau de unde ai rămas, clic dreapta = Înapoi
+
+* Poziția din film se păstrează după oprire și la închiderea lui Dinbox, ca portalul să o salveze.
+* Fluxurile pleacă cu aceeași identitate ca browserul; **clic dreapta = Înapoi**.
+
+### 0.2.8-beta (test intern): mouse-ul alege doar la clic, ✕ peste film
+
+* Trecerea cu mouse-ul nu mai mută selecția; un clic alege. Un **✕** peste film înseamnă Înapoi.
+
+### 0.2.7-beta (test intern): ecranul trece pe frecvența filmului
+
+* Pe tot ecranul sau cu fereastra mărită, ecranul trece pe 23,976 / 24 / 50 Hz după film, ca un TV box.
+
+### 0.2.6-beta (test intern): VLC decodează pe placa video
+
+* VLC folosește placa video când poate; jurnalul notează placa video și frecvențele ecranului.
+
+### 0.2.5-beta (test intern): mai puține sacadări
+
+* Mișcările mouse-ului și comenzile repetate ale portalului nu mai redesenează pagina degeaba; `memory.csv`
+  notează și cât de fluent rulează filmul.
+
+### 0.2.4-beta (test intern): jurnalul memoriei
+
+* `memory.csv` notează memoria folosită la fiecare 15 secunde, ca să se vadă scurgerile.
+
+### 0.2.3-beta (test intern): forma „Potrivit” din start, jurnal fără parolă
+
+* Canalele și filmele pornesc cu forma „Potrivit” (Fit), nu întinse.
+* Jurnalul nu mai conține contul, parola și codurile fluxurilor (și le șterge din jurnalele vechi).
+
+### 0.2.2-beta (test intern): portalul umple fereastra
+
+* Portalul (o pagină fixă de 1280×720) se mărește cât fereastra, ca pe televizor.
+
+### 0.2.1-beta (test intern): verificarea „Verify you are human” nu se mai reîncarcă
+
+* Dinbox se prezintă site-ului ca browserul Windows care este, așa că verificarea portalului trece.
+
+### 0.2.0-beta (test intern): noul Dinbox pentru Windows, fără emulator
+
+* Portalul Dinbox direct într-o fereastră Windows (Microsoft Edge WebView2), cu același cont ca pe TV box.
+* Canalele rulează sub meniurile portalului: playerul browserului pentru majoritatea, VLC inclus pentru rest.
+* Tastatura e telecomanda; **F11** tot ecranul, **F12** meniul Dinbox. Fără emulator Android și fără Dinbox Live.
+
+### 0.1.7-beta: emulatorul pornește și după o încercare eșuată
+
+* Un proces rămas de la emulator nu mai blochează pornirea următoare.
+
+### 0.1.6-beta (test intern): un `adb` instalat separat nu mai preia conexiunea
+
+* Dinbox folosește doar propriile unelte Android; o conexiune căzută nu mai trece pe Dinbox Live pentru totdeauna.
+
+### 0.1.5-beta (test intern): alte programe Android nu mai deranjează
+
+* Dinbox se reconectează la emulator înainte de fiecare instalare și notează în jurnal ce program interferează.
+
+### 0.1.4-beta (test intern): emulatorul e găsit și când Windows îi blochează porturile
+
+* Dinbox alege porturi pe care Windows nu le rezervă.
+
+### 0.1.3-beta (test intern): Android deschide Dinbox singur
+
+* *Dinbox Home* devine ecranul de start al Android-ului din emulator și deschide Dinbox la pornire.
+
+### 0.1.2-beta (test intern): emulatorul pornit e găsit imediat
+
+* Dinbox nu mai așteaptă 8 minute un emulator care rula deja.
+
+### 0.1.1-beta (test intern): instalarea la prima pornire
+
+* Android nu mai refuză instalarea la prima pornire; ghiduri noi de instalare, în română și în engleză.
+
+### 0.1.0-beta (`v0.1b`): prima versiune
+
+* Un singur `Dinbox.exe` cu două moduri: aplicația Android într-un emulator pe PC și un player Windows (Dinbox Live).
 
 ## Ce îți trebuie
 
