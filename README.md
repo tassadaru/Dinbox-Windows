@@ -83,7 +83,7 @@ detaliile: [CHANGELOG.md](CHANGELOG.md).
   numără încercările, iar Dinbox cere singur un link nou, cel mult un minut. *Transmisia a revenit* când merge.
 * **Test de viteză din mers:** canalele cu mai multe calități pornesc direct la cea mai bună pe care o duce
   conexiunea; **F12 → Always the highest video quality** alege mereu cea mai înaltă.
-* **Descărcare adaptivă:** conexiunile se reglează singure (2–16, după cât de repede vin bucățile), iar
+* **Descărcare adaptivă:** conexiunile se reglează singure (2–32, după cât de repede vin bucățile, în părți mai mici de 128 KB), iar
   următoarele 2 bucăți se descarcă din timp, cât rulează cea curentă.
 
 <a name="v0.3.6"></a>

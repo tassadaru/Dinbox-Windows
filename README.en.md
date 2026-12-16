@@ -84,7 +84,7 @@ without a tag were internal tests, included in the next published one. All the d
   when it works.
 * **A speed test on the go:** channels with several qualities start straight at the best one the connection
   carries; **F12 → Always the highest video quality** always picks the highest.
-* **Adaptive downloading:** the connections set themselves (2–16, from how fast pieces arrive), and the next 2
+* **Adaptive downloading:** the connections set themselves (2–32, from how fast pieces arrive, in smaller 128 KB parts), and the next 2
   pieces download ahead while the current one plays.
 
 <a name="v0.3.6"></a>
