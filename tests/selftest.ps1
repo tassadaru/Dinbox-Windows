@@ -1,4 +1,4 @@
-﻿<#
+<#
 Dinbox.exe's self-test on Windows: makes test videos with ffmpeg, serves them on 127.0.0.1 (tests\serve.py) and runs
   Dinbox.exe --selftest "https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/" <out>
 The page plays the portal's part (DeviceInfo, settings, keys, HLS, MPEG-TS, MPEG-2 through VLC, VLC chosen) from
@@ -45,6 +45,13 @@ try {
     Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $log) { Copy-Item -LiteralPath $log -Destination $Out -Force }
 }
+
+# The log must not hold the portal's saved settings (account, password) or stream tokens.
+$logCopy = Join-Path $Out 'dinbox.log'
+if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'selftest-secret|selftest-token' -Quiet)) {
+    Write-Host 'FAIL The log holds a saved setting or a stream token'
+    if ($code -eq 0) { $code = 1 }
+} else { Write-Host 'PASS The log holds no saved settings or stream tokens' }
 
 $reportFile = Join-Path $Out 'report.json'
 if (Test-Path -LiteralPath $reportFile) {

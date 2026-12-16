@@ -176,6 +176,15 @@
       css(canvas, { left: Math.round((iw - cw) / 2) + 'px', top: Math.round((ih - ch) / 2) + 'px', width: Math.round(cw) + 'px', height: Math.round(ch) + 'px', 'object-fit': 'fill' });
     }
   }
+  // The portal's saved picture shape (Device.settingsArray, read from SettingsGet("settings")).
+  function portalAspectSetting() {
+    try {
+      var st = window.Device && window.Device.settingsArray;
+      if (!st || typeof st !== 'object' || !('aspectRatioMode' in st)) return null;
+      var per = st.aspectRatioModePerChannel;
+      return { global: String(st.aspectRatioMode || ''), perChannel: !!(per && typeof per === 'object' && Object.keys(per).length) };
+    } catch (e) { return null; }
+  }
   var vlcShape = 0;
   function canvasShape() {
     if (vlcShape) return vlcShape;
@@ -259,7 +268,7 @@
     var engine = my.list.shift();
     if (!engine) { webExhausted(); return; }
     my.engine = engine; my.recovered = false; my.tried.push(engine);
-    log('play ' + engine + ': ' + my.url);
+    log('play ' + engine + ': ' + safeUrl(my.url));
     try {
       if (engine === 'hls') startHls(my);
       else if (engine === 'mpegts' || engine === 'flv') startMpegts(my, engine);
@@ -396,7 +405,7 @@
       fire('onVideoBufferingEnd');
       fire('onVideoStart', [my.dur]);
       reportTracksSoon();
-      post({ t: 'playing', engine: my.engine, url: my.url });
+      post({ t: 'playing', engine: my.engine, url: safeUrl(my.url) });
     } else if (my.buffering) {
       my.buffering = false;
       fire('onVideoBufferingEnd');
@@ -421,7 +430,7 @@
     errorRun++;
     if (errorRun < 3) fire('onVideoError');
     else { errorRun = 0; fire('onVideoError', [String(reason || 'Playback error')]); }
-    post({ t: 'failed', url: my && my.url, reason: String(reason) });
+    post({ t: 'failed', url: my && safeUrl(my.url), reason: String(reason) });
   }
 
   function stopAll(report) {
@@ -504,7 +513,7 @@
     var my = cur;
     my.engine = 'vlc'; my.started = false; my.tried.push('vlc');
     vlcShape = 0;
-    log('play vlc (' + why + '): ' + my.url);
+    log('play vlc (' + why + '): ' + safeUrl(my.url));
     showEl('canvas');
     if (ctx) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     post({ t: 'vlc', a: 'load', url: my.url, gen: my.gen, volume: prefs.volume });
@@ -574,11 +583,21 @@
 
   // ------------------------------------------------------------------ AndroidApp
 
+  // For the log: the portal's saved settings hold the account and password, stream addresses a token.
+  function safeUrl(u) { u = String(u == null ? '' : u); var q = u.indexOf('?'); return q < 0 ? u : u.substring(0, q) + '?…'; }
+  function safeArg(n, i, a) {
+    if (a == null) return 'null';
+    if (n === '_settingsset' && i === 1) return '(' + String(a).length + ' characters)';
+    if (/^https?:\/\//i.test(String(a))) return JSON.stringify(safeUrl(a));
+    return JSON.stringify(a);
+  }
+  D.safeUrl = safeUrl;
+
   function callSub(name, args) {
     var n = '_' + String(name).toLowerCase();
     if (n === '_videostop') { if (lastStop) { lastStop = false; return null; } lastStop = true; }   // as Android
     else lastStop = false;
-    if (n !== '_setvideobounds' || prefs.debug) log('CallSub ' + n + '(' + args.map(function (a) { return JSON.stringify(a); }).join(', ') + ')');
+    if (n !== '_setvideobounds' || prefs.debug) log('CallSub ' + n + '(' + args.map(function (a, i) { return safeArg(n, i, a); }).join(', ') + ')');
     switch (n) {
       case '_deviceinfo':
         measureScreen();
@@ -586,7 +605,15 @@
         post({ t: 'call', n: 'deviceinfo', a: [args[0], String(screenW), String(screenH)] });
         break;
       case '_getaspectratio': reply(args[0], aspect); break;
-      case '_setaspectratio': setAspect(args[0]); break;
+      case '_setaspectratio': {
+        // While the portal's own picture-shape setting is still empty it sends the Android player's default,
+        // Fill (stretched). Dinbox's default is Fit, for channels and VOD alike; a shape picked in the portal
+        // (saved in its settings) is applied as sent.
+        var mode = String(args[0] || ''), saved = portalAspectSetting();
+        if (mode === 'RESIZE_MODE_FILL' && saved && saved.global === '' && !saved.perChannel) { mode = 'RESIZE_MODE_FIT'; log('portal default Fill: Fit instead'); }
+        setAspect(mode);
+        break;
+      }
       case '_getvolume': reply(args[0], prefs.volume.toFixed(1)); break;
       case '_setvolume': break;   // does nothing on Android either
       case '_settopwin': layerStyle.top = String(args[0]) === '1'; applyLayer(); break;

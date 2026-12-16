@@ -11,6 +11,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -43,6 +44,26 @@ static class Program {
          File.Delete(LogFile);
        }
        File.AppendAllText(LogFile,DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff ")+text+Environment.NewLine,Encoding.UTF8);
+     }catch(Exception){}
+   }
+ }
+
+ // Addresses in the log without their query (stream addresses carry an access token).
+ internal static string SafeUrl(string url){
+   if(url==null)return null;
+   int q=url.IndexOf('?');
+   return q>=0&&(url.StartsWith("http://")||url.StartsWith("https://"))?url.Substring(0,q)+"?…":url;
+ }
+
+ // Dinbox 0.2.0–0.2.2 wrote the portal's saved settings (account and password) and stream tokens into the log.
+ // Those lines go; the rest of the log stays.
+ static void CleanOldLogs(){
+   foreach(var file in new[]{LogFile,Path.Combine(DataDir,"dinbox.old.log")}){
+     try{
+       if(!File.Exists(file))continue;
+       var lines=File.ReadAllLines(file,Encoding.UTF8);
+       var kept=lines.Where(l=>!l.Contains("_settingsset(")).Select(l=>Regex.Replace(l,@"(https?://[^\s""?]+)\?[^\s""]*","$1?…")).ToArray();
+       if(kept.Length!=lines.Length||!kept.SequenceEqual(lines))File.WriteAllLines(file,kept,new UTF8Encoding(false));
      }catch(Exception){}
    }
  }
@@ -81,6 +102,7 @@ static class Program {
    try{Opt=Options.Parse(args);}
    catch(ArgumentException e){MessageBox.Show(e.Message+"\n\n"+Options.Usage,"Dinbox");return 64;}
    Native.DpiAware();
+   CleanOldLogs();
    Application.EnableVisualStyles();
    Application.SetCompatibleTextRenderingDefault(false);
    Application.ThreadException+=(s,e)=>Log("UI error: "+e.Exception);

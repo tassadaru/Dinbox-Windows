@@ -130,7 +130,7 @@ sealed class Vlc : IDisposable {
    if(libvlc_media_player_play(player)!=0){Event("error","msg","VLC couldn't play: "+(Utf8(libvlc_errmsg())??"unknown error"));return;}
    active=true;
    timer.Start();
-   Log("VLC: playing "+url);
+   Log("VLC: playing "+Program.SafeUrl(url));
  }
 
  internal void Stop(){

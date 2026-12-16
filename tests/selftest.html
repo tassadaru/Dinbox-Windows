@@ -139,7 +139,7 @@ async function run() {
     return JSON.stringify(info.Screen) + ' ' + info.Device.DeviceId;
   });
   await test('Settings', async function () {
-    var v = 'v' + Math.random().toString(36).slice(2);
+    var v = 'selftest-secret-' + Math.random().toString(36).slice(2);   // must never reach the log
     AndroidApp.CallSub('SettingsSet', false, 'selftest.key', v);
     var got = await ask('SettingsGet', 'selftest.key');
     if (got !== v) throw new Error('read back ' + got + ' instead of ' + v);
@@ -151,12 +151,29 @@ async function run() {
     AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_FIT');
     if (a !== 'RESIZE_MODE_ZOOM') throw new Error('got ' + a);
   });
+  await test('Picture shape is Fit unless picked', async function () {
+    Device.settingsArray = { aspectRatioMode: '', aspectRatioModePerChannel: {} };   // nothing picked yet
+    AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_FILL');                  // the portal's default
+    var a = await ask('GetAspectRatio');
+    Device.settingsArray.aspectRatioMode = 'Fill';                                      // picked in the portal
+    AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_FILL');
+    var b = await ask('GetAspectRatio');
+    AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_FIT');
+    delete Device.settingsArray;
+    if (a !== 'RESIZE_MODE_FIT') throw new Error('nothing picked: ' + a);
+    if (b !== 'RESIZE_MODE_FILL') throw new Error('Fill picked: ' + b);
+    if (crossSite) {   // Dinbox.exe also fills in Fit in the portal's saved settings
+      AndroidApp.CallSub('SettingsSet', false, 'settings', encodeURIComponent(JSON.stringify({ lang: 1, aspectRatioMode: '', aspectRatioModePerChannel: {} })));
+      var saved = JSON.parse(decodeURIComponent(await ask('SettingsGet', 'settings')));
+      if (saved.aspectRatioMode !== 'Fit' || saved.lang !== 1) throw new Error('saved settings read back as ' + JSON.stringify(saved));
+    }
+  });
   await test('Remote keys', async function () {
     keys = [];
     ['Escape', 'F1', 'PageUp', 'MediaPlayPause'].forEach(function (k) { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); });
     if (keys.join() !== '4,183,166,85') throw new Error('got ' + keys.join());
   });
-  await test('HLS in the browser player', function () { return play('hls', media + 'hls/index.m3u8', 'hls'); });
+  await test('HLS in the browser player', function () { return play('hls', media + 'hls/index.m3u8?token=selftest-token', 'hls'); });
   await test('MPEG-TS in the browser player', function () { return play('mpegts', media + 'h264.ts', 'mpegts'); });
   await test('MPEG-2 falls back to VLC', function () { return play('vlc-fallback', media + 'mpeg2.ts', 'vlc', { timeout: 90000, shape: 16 / 9 }); });
   await test('Widescreen SD (720x576, 16:9) through VLC', function () { return play('vlc-sd', media + 'sd169.ts', 'vlc', { timeout: 60000, shape: 16 / 9 }); });

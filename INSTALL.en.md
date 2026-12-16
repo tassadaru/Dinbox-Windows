@@ -99,7 +99,8 @@ volume keys or the speaker icon).
 * **About Dinbox for Windows**: the version and this device's code.
 * **Exit**. **Alt+F4** works too.
 
-**The picture shape** (fit, zoom, stretch, 16:9, 4:3) is chosen in the portal's settings, as on the TV box.
+**The picture shape** is Fit from the start; another (zoom, stretch, 16:9, 4:3) is chosen in the portal's
+settings, as on the TV box.
 
 ## 5. Removing Dinbox
 
@@ -144,7 +145,7 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 | A channel stays black or shows an error | Dinbox tries VLC by itself too. If it still doesn't work: **F12 → Player → VLC only**, then open the channel again. If it works on the TV box but not in Dinbox, [ask for help](#asking-for-help) with `dinbox.log` and the channel's name. |
 | Picture without sound, or sound without picture | **F12 → Player → VLC only**. |
 | The picture stutters | **F12 → Player**: try the other choice (*VLC only* or *Automatic*). Close other heavy programs. |
-| The picture is squashed or cut off | Choose the picture shape in the portal's settings (fit / zoom / stretch / 16:9 / 4:3). |
+| The picture is squashed or cut off | Dinbox starts with the Fit shape. Choose another in the portal's settings (fit / zoom / stretch / 16:9 / 4:3). |
 | The portal is small, in a corner of the window | Use **Dinbox 0.2.2-beta** or newer: the portal grows with the window. Black bars at the edges are normal when the window isn't 16:9. |
 | The sound is too quiet | The Windows volume (volume keys or the speaker icon). |
 
@@ -162,7 +163,7 @@ Open an issue at
 
 1. The **`dinbox.log`** file (and `dinbox.old.log`, if there is one): **F12 → Open the log folder**, or
    **Windows + R**, type `%LOCALAPPDATA%\DinboxWindows`, press **Enter** and attach them from there.
-2. The Dinbox for Windows version (**F12 → About**, for example *0.2.2-beta*) and the Windows version
+2. The Dinbox for Windows version (**F12 → About**, for example *0.2.3-beta*) and the Windows version
    (*Settings → System → About*).
 3. What you did, which channel, and what message you saw (a screenshot helps: **Windows + Shift + S**).
 

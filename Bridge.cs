@@ -94,8 +94,8 @@ class Bridge {
        form.PageViewport((int)N(m,"w"),(int)N(m,"h"),iw);
        break;
      }
-     case "playing": Log("playing with "+S(m,"engine")+": "+S(m,"url")); break;
-     case "failed": Log("couldn't play "+S(m,"url")+": "+S(m,"reason")); break;
+     case "playing": Log("playing with "+S(m,"engine")+": "+Program.SafeUrl(S(m,"url"))); break;
+     case "failed": Log("couldn't play "+Program.SafeUrl(S(m,"url"))+": "+S(m,"reason")); break;
      case "selftest": form.SelfTestMessage(m); break;
    }
  }
@@ -110,17 +110,17 @@ class Bridge {
 
  // CallSub commands that need Windows (the rest are handled in the page by shim.js).
  void Call(string name,string[] a){
-   Log("CallSub _"+name+"("+string.Join(", ",a.Select(x=>x==null?"null":"\""+x+"\""))+")");
+   Log("CallSub _"+name+"("+string.Join(", ",a.Select((x,i)=>x==null?"null":name=="settingsset"&&i==1?"("+x.Length+" characters)":"\""+Program.SafeUrl(x)+"\""))+")");
    switch(name){
      case "deviceinfo": Reply(Arg(a,0),DeviceInfo(Arg(a,1),Arg(a,2))); break;
      case "settingsget":{
        string value;
-       Reply(Arg(a,0),Arg(a,1)!=null&&portalSettings.TryGetValue(Arg(a,1),out value)?value:"");
+       Reply(Arg(a,0),Arg(a,1)!=null&&portalSettings.TryGetValue(Arg(a,1),out value)?FitByDefault(Arg(a,1),value):"");
        break;
      }
      case "settingsset":
        if(Arg(a,0)==null)break;
-       portalSettings[Arg(a,0)]=Arg(a,1)??"";
+       portalSettings[Arg(a,0)]=FitByDefault(Arg(a,0),Arg(a,1)??"");
        try{File.WriteAllText(portalSettingsFile,json.Serialize(portalSettings),new UTF8Encoding(false));}
        catch(Exception e){Log("couldn't save portal-settings.json: "+e.Message);}
        break;
@@ -137,6 +137,14 @@ class Bridge {
      case "setdeviceuid": Program.Save("device.uid",Arg(a,0)); break;
      case "openappbyid": Log("the portal asked for the Android app "+Arg(a,0)+", which doesn't exist on Windows"); break;
    }
+ }
+
+ // The portal's picture shape is Fit unless one was picked in its menu: an empty aspectRatioMode in its saved
+ // settings ("settings", URL-encoded JSON) would make it apply the Android player's default, Fill (stretched).
+ static string FitByDefault(string key,string value){
+   if(key!="settings"||value==null)return value;
+   return value.Replace("%22aspectRatioMode%22%3A%22%22","%22aspectRatioMode%22%3A%22Fit%22")
+               .Replace("\"aspectRatioMode\":\"\"","\"aspectRatioMode\":\"Fit\"");
  }
 
  // ---- DeviceInfo: the same JSON as the Android app, with this PC's own, stable identity.

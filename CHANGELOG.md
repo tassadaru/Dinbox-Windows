@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | filmele porneau întinse; jurnalul conținea parola / VOD started stretched; the log held the password |
 | 0.2.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | portalul nu se mărea cu fereastra / the portal didn't grow with the window |
 | 0.2.0-beta | 15 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | verificarea portalului se reîncărca la nesfârșit; folosește 0.2.1-beta / the portal's check kept reloading; use 0.2.1-beta |
 | 0.1.7-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.2.0-beta / superseded by 0.2.0-beta |
@@ -24,6 +25,30 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.3-beta
+
+**Română**
+
+* **Forma imaginii este „Potrivit” (Fit) din start, la canale și la filme (VOD).** Cât timp nu alegeai o
+  formă în setările portalului, portalul aplica forma implicită a playerului Android, „Întins” (Fill), iar
+  filmele porneau deformate. O formă aleasă în portal rămâne cum ai ales-o.
+* **Jurnalul nu mai conține contul și parola.** Dinbox 0.2.0–0.2.2 scria în `dinbox.log` setările salvate
+  ale portalului (cu numărul de abonat și parola) și codurile de acces ale fluxurilor video. Dinbox 0.2.3
+  le scoate și din jurnalele vechi, la prima pornire.
+* Testul automat verifică acum și forma implicită și că jurnalul nu conține setări sau coduri.
+
+**English**
+
+* **The picture shape is Fit from the start, for channels and films (VOD).** As long as no shape had been
+  picked in the portal's settings, the portal applied the Android player's default, Fill (stretched), and
+  films started out distorted. A shape picked in the portal stays as picked.
+* **The log no longer holds the account and password.** Dinbox 0.2.0–0.2.2 wrote the portal's saved
+  settings (with the subscriber number and password) and the streams' access codes into `dinbox.log`.
+  Dinbox 0.2.3 also removes them from old logs when it first starts.
+* The automatic test now also checks the default shape and that the log holds no settings or codes.
 
 ---
 

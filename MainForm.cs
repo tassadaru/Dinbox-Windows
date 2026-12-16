@@ -166,9 +166,9 @@ class MainForm : Form {
    Uri u;
    if(selfTest||!Uri.TryCreate(e.Uri,UriKind.Absolute,out u))return;
    if(u.Scheme=="about"||u.Scheme=="data")return;
-   if((u.Scheme=="https"||u.Scheme=="http")&&PortalHost(u.Host)){Log("open "+e.Uri);return;}
+   if((u.Scheme=="https"||u.Scheme=="http")&&PortalHost(u.Host)){Log("open "+Program.SafeUrl(e.Uri));return;}
    e.Cancel=true;
-   Log("kept out of the Dinbox window: "+e.Uri+(e.IsUserInitiated?" (opened in the browser)":""));
+   Log("kept out of the Dinbox window: "+Program.SafeUrl(e.Uri)+(e.IsUserInitiated?" (opened in the browser)":""));
    if(e.IsUserInitiated&&(u.Scheme=="https"||u.Scheme=="http"))Native.Open(u.AbsoluteUri);
  }
 
@@ -195,7 +195,7 @@ class MainForm : Form {
    e.Handled=true;
    Uri u;
    if(Uri.TryCreate(e.Uri,UriKind.Absolute,out u)&&(u.Scheme=="https"||u.Scheme=="http")){
-     Log("new window: "+e.Uri+" (opened in the browser)");
+     Log("new window: "+Program.SafeUrl(e.Uri)+" (opened in the browser)");
      Native.Open(u.AbsoluteUri);
    }
  }

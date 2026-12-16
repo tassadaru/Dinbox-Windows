@@ -80,7 +80,8 @@ All in `%LOCALAPPDATA%\DinboxWindows`:
   (`device.id`, `device.serial`, `device.mac`). The identity is made up at random on the first start and
   then kept, so the portal always sees the same device; the PC's real MAC address is never sent.
 * `portal-settings.json`: what the portal saves on the "box" (its SettingsSet/SettingsGet).
-* `dinbox.log` (and `dinbox.old.log`): what happened, for troubleshooting.
+* `dinbox.log` (and `dinbox.old.log`): what happened, for troubleshooting. It never holds the portal's saved
+  settings (account, password) or the streams' access codes, so it's safe to attach to an issue.
 * `webview2-…\`, `vlc-3.0.24-…\`: parts unpacked from `Dinbox.exe` on first use.
 * `THIRD-PARTY-NOTICES.txt`: the licences of the built-in software.
 

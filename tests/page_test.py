@@ -128,6 +128,9 @@ def main():
         browser.close()
     server.terminate()
     if result.get('report') is not None:
+        leaked = [m for m in logs if 'selftest-secret' in m or 'selftest-token' in m]
+        result['report'].setdefault('results', []).append({'name': 'The log holds no saved settings or stream tokens', 'ok': not leaked, 'detail': '; '.join(leaked)[:200]})
+        result['ok'] = bool(result.get('ok')) and not leaked
         ok = bool(check and check.get('ok'))
         result['report'].setdefault('results', []).append({'name': "A server's check page is left alone", 'ok': ok, 'detail': check and check.get('detail')})
         result['ok'] = bool(result.get('ok')) and ok
