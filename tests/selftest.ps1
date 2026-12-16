@@ -38,6 +38,11 @@ try {
     Start-Sleep -Seconds 2
     $log = Join-Path $env:LOCALAPPDATA 'DinboxWindows\dinbox.log'
     Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'DinboxWindows\memory.csv') -Force -ErrorAction SilentlyContinue
+    # The portal settings as Dinbox up to 0.3.1 kept them, in plain text: moved into the encrypted file, then wiped.
+    $dataDir = Join-Path $env:LOCALAPPDATA 'DinboxWindows'
+    New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
+    Remove-Item -LiteralPath (Join-Path $dataDir 'portal-settings.dat') -Force -ErrorAction SilentlyContinue
+    Set-Content -LiteralPath (Join-Path $dataDir 'portal-settings.json') -Encoding ASCII -Value '{"legacy.key":"selftest-legacy-secret"}'
     # A log as Dinbox 0.2.0-0.2.2 left it: the saved settings and a stream token must go, the rest stays.
     New-Item -ItemType Directory -Path (Split-Path $log) -Force | Out-Null
     Set-Content -LiteralPath $log -Encoding UTF8 -Value @(
@@ -113,6 +118,21 @@ $requests = Join-Path $site 'media-requests.txt'
 $agents = @(if (Test-Path -LiteralPath $requests) { Get-Content -LiteralPath $requests | Sort-Object -Unique })
 if ($agents.Count -and -not ($agents | Where-Object { $_ -match 'Android' })) { Write-Host "PASS Video requests use the browser's identity: $($agents -join ' | ')" }
 else { Write-Host "FAIL Video requests use the browser's identity: $($agents -join ' | ')"; if ($code -eq 0) { $code = 1 } }
+
+# The portal settings: encrypted on disk, the old plain file gone, no secret readable in the file
+$dat = Join-Path $env:LOCALAPPDATA 'DinboxWindows\portal-settings.dat'
+$plainGone = -not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'DinboxWindows\portal-settings.json'))
+$datText = if (Test-Path -LiteralPath $dat) { [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($dat)) + [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($dat)) } else { '' }
+$sealed = $datText.StartsWith('DINBOX-DPAPI-1') -and ($datText -notmatch 'selftest-(legacy-)?secret|legacy\.key|selftest\.key')
+$moved = (Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'moved into the encrypted portal-settings.dat' -SimpleMatch -Quiet)
+if ($plainGone -and $sealed -and $moved) { Write-Host "PASS The portal settings are encrypted on disk (the old plain file moved in and wiped)" }
+else { Write-Host "FAIL The portal settings are encrypted on disk: plain file gone $plainGone, encrypted without readable secrets $sealed, moved $moved"; if ($code -eq 0) { $code = 1 } }
+
+# IPv4 only: plain HTTP (the relay's way) and HTTPS (the browser's way) through the IPv4 proxy
+$httpOk = (Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'IPv4 proxy test (plain HTTP): passed' -SimpleMatch -Quiet)
+$httpsLine = if (Test-Path -LiteralPath $logCopy) { (Select-String -LiteralPath $logCopy -Pattern 'IPv4: example\.com:443 via (\d+\.\d+\.\d+\.\d+)' | Select-Object -First 1).Line } else { $null }
+if ($httpOk -and $httpsLine) { Write-Host "PASS Everything goes out over IPv4: $($httpsLine -replace '^.*IPv4: ', '')" }
+else { Write-Host "FAIL Everything goes out over IPv4: plain HTTP $httpOk, browser HTTPS '$httpsLine'; $((Select-String -LiteralPath $logCopy -Pattern 'IPv4' -SimpleMatch | Select-Object -First 4 | ForEach-Object { $_.Line }) -join ' | ')"; if ($code -eq 0) { $code = 1 } }
 
 # The updater (see above)
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'version comparison test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The updater compares versions' }

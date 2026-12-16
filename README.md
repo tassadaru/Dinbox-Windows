@@ -112,12 +112,15 @@ Toate în `%LOCALAPPDATA%\DinboxWindows`:
 
 * `WebView2\`: conectarea la portal și datele lui (ca un profil de browser).
 * `settings.txt`: tot ecranul, playerul, volumul, potrivirea ecranului cu filmul (`matchrate`), mișcarea
-  fluentă (`smoothmotion`), actualizarea automată (`autoupdate`), mărimea paginii portalului (`viewport`) și
+  fluentă (`smoothmotion`), actualizarea automată (`autoupdate`), doar IPv4 (`ipv4only`), mărimea paginii portalului (`viewport`) și
   identitatea de dispozitiv a acestui PC pentru portal (`device.id`, `device.serial`, `device.mac`).
   Identitatea e generată la întâmplare la prima pornire și apoi păstrată, ca portalul să vadă mereu același
   dispozitiv; adresa MAC reală a PC-ului nu e trimisă niciodată.
 * `update\`: o actualizare descărcată, până se instalează.
-* `portal-settings.json`: ce salvează portalul pe „box” (SettingsSet/SettingsGet).
+* `portal-settings.dat`: ce salvează portalul pe „box” (SettingsSet/SettingsGet: contul și parola, când le
+  ține minte, și preferințele), **criptat** cu protecția datelor din Windows (DPAPI) pentru utilizatorul tău de
+  Windows. Nu se poate citi dintr-o copie a dosarului, pe alt PC sau de alt utilizator Windows. Fișierul vechi,
+  necriptat, `portal-settings.json` (până la 0.3.1) e mutat în el o dată, apoi suprascris și șters.
 * `dinbox.log` (și `dinbox.old.log`): ce s-a întâmplat, pentru depanare. Nu conține niciodată setările
   salvate ale portalului (cont, parolă) sau codurile de acces ale fluxurilor, așa că îl poți atașa liniștit la
   o problemă.
@@ -131,6 +134,12 @@ Dacă ștergi dosarul, Dinbox e ca nou (intri din nou în portal).
 
 ## Siguranță și protecția site-ului portalului
 
+* **Doar IPv4.** Peste IPv6, Dinbox are uneori probleme (de exemplu, protecția site-ului portalului leagă
+  verificarea de adresa pe care a văzut-o). Browserul, releul și actualizările trec printr-un mic proxy pe
+  `127.0.0.1`, care caută doar adrese IPv4 și se conectează doar prin IPv4; HTTPS trece prin el tot criptat.
+  VLC primește `--ipv4`. Dacă rețeaua ta are doar IPv6, `ipv4only=0` în `settings.txt` oprește asta.
+* Browserul nu ține minte ce scrii în formulare și nici parole (completarea automată e oprită); ce rămăsese de
+  la versiuni mai vechi se șterge o dată.
 * Fereastra Dinbox este un Edge WebView2 obișnuit, cu verificările de securitate pornite, și păstrează
   identitatea reală a browserului. Portalul află că rulează pe „TV box-ul Android” de la Dinbox (din
   `Device.deviceKind`), nu dintr-un user agent schimbat. Paginilor trimise de un server cu stare de eroare,

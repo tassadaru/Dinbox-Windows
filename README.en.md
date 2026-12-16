@@ -112,11 +112,14 @@ All in `%LOCALAPPDATA%\DinboxWindows`:
 
 * `WebView2\`: the portal's sign-in and data (like a browser profile).
 * `settings.txt`: full screen, player, volume, matching the screen to the film (`matchrate`), smooth motion
-  (`smoothmotion`), automatic updates (`autoupdate`), the portal's page size (`viewport`), and this PC's device identity for the portal
+  (`smoothmotion`), automatic updates (`autoupdate`), IPv4 only (`ipv4only`), the portal's page size (`viewport`), and this PC's device identity for the portal
   (`device.id`, `device.serial`, `device.mac`). The identity is made up at random on the first start and
   then kept, so the portal always sees the same device; the PC's real MAC address is never sent.
 * `update\`: a downloaded update until it's installed.
-* `portal-settings.json`: what the portal saves on the "box" (its SettingsSet/SettingsGet).
+* `portal-settings.dat`: what the portal saves on the "box" (its SettingsSet/SettingsGet: the account and
+  password, when it keeps them, and its preferences), **encrypted** with Windows' data protection (DPAPI) for
+  your Windows user. It can't be read from a copy of the folder, on another PC or by another Windows user. The
+  old plain `portal-settings.json` (up to 0.3.1) is moved into it once, then overwritten and deleted.
 * `dinbox.log` (and `dinbox.old.log`): what happened, for troubleshooting. It never holds the portal's saved
   settings (account, password) or the streams' access codes, so it's safe to attach to an issue.
 * `memory.csv`: memory use every 15 seconds (Dinbox.exe with VLC, the browser's processes, the portal page's
@@ -128,6 +131,12 @@ Deleting the folder resets Dinbox (you sign in to the portal again).
 
 ## Security and the portal's site protection
 
+* **IPv4 only.** Over IPv6, Dinbox sometimes runs into trouble (the portal's site protection, for one, ties
+  its clearance to the address it saw). The browser, the relay and updates go through a small proxy on
+  `127.0.0.1` that looks up IPv4 addresses only and connects over IPv4 only; HTTPS passes through it still
+  encrypted. VLC gets `--ipv4`. If your network has IPv6 only, `ipv4only=0` in `settings.txt` turns this off.
+* The browser keeps no form entries or passwords (autofill is off); anything older versions left is cleared
+  once.
 * The Dinbox window is a normal Edge WebView2 with its security checks on, and it keeps the browser's real
   identity. The portal learns it's on the "Android box" from Dinbox itself (its `Device.deviceKind`), not
   from a changed user agent. Pages a server sends with an error status, such as a site's "Verify you are

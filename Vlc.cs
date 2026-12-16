@@ -87,6 +87,7 @@ sealed class Vlc : IDisposable {
    if(LoadLibraryEx(path,IntPtr.Zero,0x1100)==IntPtr.Zero)throw new Exception("libvlc.dll didn't load (Windows error "+Marshal.GetLastWin32Error()+")");
    // Decoding on the graphics card when it can (Direct3D 11, else DXVA2), the picture copied back for the page.
    var args=new[]{"--ignore-config","--no-video-title-show","--no-snapshot-preview","--no-stats","--no-osd","--no-sub-autodetect-file","--avcodec-hw=any"};
+   if(Ipv4Proxy.Wanted)args=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(args,new[]{"--ipv4"}));   // over IPv4 only, like the rest (Ipv4Proxy.cs)
    instance=libvlc_new(args.Length,args);
    if(instance==IntPtr.Zero)instance=libvlc_new(0,null);
    if(instance==IntPtr.Zero)throw new Exception("libVLC didn't start");

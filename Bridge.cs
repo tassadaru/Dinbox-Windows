@@ -16,7 +16,6 @@ class Bridge {
  readonly MainForm form;
  readonly CoreWebView2Environment env;
  readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};
- readonly string portalSettingsFile=Path.Combine(Program.DataDir,"portal-settings.json");
  Dictionary<string,string> portalSettings;
  Vlc vlc;
  Task vlcUnpack;
@@ -33,9 +32,7 @@ class Bridge {
    if(Program.Opt.Player!=null)Program.Save("player",Player);
    int v;
    Volume=int.TryParse(Program.Setting("volume"),out v)?Math.Max(0,Math.Min(100,v)):100;
-   try{portalSettings=File.Exists(portalSettingsFile)?json.Deserialize<Dictionary<string,string>>(File.ReadAllText(portalSettingsFile,Encoding.UTF8)):null;}
-   catch(Exception e){Program.Log("portal-settings.json unreadable: "+e.Message);}
-   if(portalSettings==null)portalSettings=new Dictionary<string,string>();
+   portalSettings=SecureStore.Load(json);   // encrypted for this Windows user (SecureStore.cs)
  }
 
  static void Log(string s){Program.Log(s);}
@@ -132,8 +129,8 @@ class Bridge {
      case "settingsset":
        if(Arg(a,0)==null)break;
        portalSettings[Arg(a,0)]=FitByDefault(Arg(a,0),Arg(a,1)??"");
-       try{File.WriteAllText(portalSettingsFile,json.Serialize(portalSettings),new UTF8Encoding(false));}
-       catch(Exception e){Log("couldn't save portal-settings.json: "+e.Message);}
+       try{SecureStore.Save(portalSettings,json);}
+       catch(Exception e){Log("couldn't save the portal settings: "+e.Message);}
        break;
      case "exitapp": form.BeginInvoke(new Action(form.Close)); break;
      case "rebootportal": form.BeginInvoke(new Action(form.ReloadPortal)); break;

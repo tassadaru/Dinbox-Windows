@@ -144,6 +144,16 @@ async function run() {
     var got = await ask('SettingsGet', 'selftest.key');
     if (got !== v) throw new Error('read back ' + got + ' instead of ' + v);
     if ((await ask('SettingsGet', 'selftest.missing')) !== '') throw new Error('a missing key should read as empty');
+    if (crossSite) {   // Dinbox.exe: a setting from the old plain file (tests\selftest.ps1) reads back from the encrypted one
+      var legacy = await ask('SettingsGet', 'legacy.key');
+      if (legacy !== 'selftest-legacy-secret') throw new Error('the old plain setting reads back as "' + legacy + '"');
+    }
+  });
+  await test('Over IPv4 only (the browser through the IPv4 proxy)', async function () {
+    if (!crossSite) return 'Dinbox.exe only';
+    var t0 = Date.now();
+    await fetch('https://example.com/?dinbox-selftest=' + t0, { mode: 'no-cors', cache: 'no-store' });   // tests\selftest.ps1 checks the log
+    return 'https://example.com/ answered in ' + (Date.now() - t0) + ' ms';
   });
   await test('Aspect ratio', async function () {
     AndroidApp.CallSub('SetAspectRatio', false, 'RESIZE_MODE_ZOOM');

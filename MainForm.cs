@@ -62,7 +62,7 @@ class MainForm : Form {
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
    if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
    FormClosing+=OnClosing;
-   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();if(Clearance!=null)Clearance.Dispose();if(updateReady!=null)Updater.Launch(updateReady,false);};
+   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();if(Clearance!=null)Clearance.Dispose();if(Ipv4!=null)Ipv4.Dispose();if(updateReady!=null)Updater.Launch(updateReady,false);};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -87,17 +87,46 @@ class MainForm : Form {
    return u.Scheme=="about"||u.Scheme=="data"||((u.Scheme=="https"||u.Scheme=="http")&&PortalHost(u.Host));
  }
 
- static string BrowserArguments(){
+ static string BrowserArguments(Ipv4Proxy ipv4){
    // A normal Edge WebView2 with the browser's security checks on: the portal's site protection
    // ("Verify you are human") must see an ordinary browser. Streams reach the browser player through
    // the relay (Relay.cs). Media keys reach the page as keys; the page may call the local relay.
-   return "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,LocalNetworkAccessChecks";
+   // Over IPv4 only, through Ipv4Proxy.cs (127.0.0.1 itself, the relay, stays direct).
+   return "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,LocalNetworkAccessChecks"+
+     (ipv4!=null?" --proxy-server=http://"+ipv4.Address:"");
+ }
+ internal Ipv4Proxy Ipv4;
+ void StartIpv4(){
+   if(!Ipv4Proxy.Wanted){Log("IPv4 only: off (ipv4only=0 in settings.txt)");return;}
+   try{
+     Ipv4=new Ipv4Proxy();
+     System.Net.WebRequest.DefaultWebProxy=new System.Net.WebProxy("http://"+Ipv4.Address){BypassProxyOnLocal=true};
+     Log("IPv4 only: the browser, the relay and updates go through "+Ipv4.Address+" (IPv4 addresses only); VLC uses --ipv4");
+   }catch(Exception e){Log("IPv4 only: the proxy didn't start ("+e.Message+"), so IPv6 stays possible");}
+ }
+ // Self-test: a plain-HTTP request through the proxy, the way the relay fetches streams.
+ void TestIpv4(){
+   if(Ipv4==null){Log("IPv4 proxy test (plain HTTP): failed: no proxy");return;}
+   Task.Run(()=>{
+     try{
+       var url=new Uri("http://example.com/");
+       if(System.Net.WebRequest.DefaultWebProxy.IsBypassed(url))throw new Exception("requests bypass the proxy");
+       var req=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+       req.Timeout=20000;
+       using(var resp=(System.Net.HttpWebResponse)req.GetResponse())
+       using(var r=new StreamReader(resp.GetResponseStream())){
+         string body=r.ReadToEnd();
+         Log("IPv4 proxy test (plain HTTP): "+((int)resp.StatusCode==200&&body.Contains("Example Domain")?"passed":"failed: HTTP "+(int)resp.StatusCode));
+       }
+     }catch(Exception e){Log("IPv4 proxy test (plain HTTP): failed: "+e.Message);}
+   });
  }
 
  async Task Init(){
    try{
      string folder=Path.Combine(Program.DataDir,selfTest?"WebView2-test":"WebView2");
-     var options=new CoreWebView2EnvironmentOptions(BrowserArguments(),null,null,false,null);
+     StartIpv4();
+     var options=new CoreWebView2EnvironmentOptions(BrowserArguments(Ipv4),null,null,false,null);
      var env=await CoreWebView2Environment.CreateAsync(null,folder,options);
      await web.EnsureCoreWebView2Async(env);
      Core=web.CoreWebView2;
@@ -137,7 +166,8 @@ class MainForm : Form {
      Log("portal "+portalUrl+", browser "+s.UserAgent+", player "+Bridge.Player);
      status.Text="Opening Dinbox…";
      Core.Navigate(portalUrl);
-     if(selfTest){Log("rate choice test: "+DisplayRate.SelfCheck());StartSelfTestTimer();}
+     if(selfTest){Log("rate choice test: "+DisplayRate.SelfCheck());TestIpv4();StartSelfTestTimer();}
+     ForgetAutofill();
      else{
        var t=new Timer{Interval=8000};   // VLC is ready before it's needed
        t.Tick+=delegate{t.Dispose();Bridge.PrepareVlcSoon();};
@@ -521,6 +551,16 @@ class MainForm : Form {
    var answer=MessageBox.Show(this,"Dinbox for Windows "+updateVersion+" is ready (you have "+BuildInfo.AppVersion+").\n\nUpdate now? Dinbox closes and opens again in a few seconds.\n\nIf you choose No, it updates when you close Dinbox.","Dinbox update",MessageBoxButtons.YesNo,MessageBoxIcon.Information);
    if(answer!=DialogResult.Yes){Log("update: later, when Dinbox closes");return;}
    if(Updater.Launch(updateReady,true)){updateReady=null;Close();}
+ }
+
+ // Form entries and passwords the browser might have kept from older versions (autofill is off since): once.
+ async void ForgetAutofill(){
+   if(Program.Setting("autofillcleared")=="1"||Core==null)return;
+   try{
+     await Core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.GeneralAutofill|CoreWebView2BrowsingDataKinds.PasswordAutosave);
+     Program.Save("autofillcleared","1");
+     Log("browser profile: saved form entries and passwords cleared");
+   }catch(Exception e){Log("browser profile: couldn't clear saved form entries: "+e.Message);}
  }
 
  void Folded(bool minimized){

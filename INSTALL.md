@@ -177,6 +177,8 @@ cu traducerea alături.
 | Portalul cere din nou contul la fiecare pornire | Antivirusul sau un program de curățare șterge `%LOCALAPPDATA%\DinboxWindows\WebView2`. Adaugă dosarul la excepții. |
 | Portalul spune că ai prea multe dispozitive | Pentru portal, PC-ul este un **dispozitiv nou** (model *Windows PC*). Scoate un dispozitiv vechi din contul tău Dinbox sau întreabă furnizorul. Codul dispozitivului e în **F12 → About**. |
 | Tastele nu răspund | Dă un clic în fereastra Dinbox (fereastra trebuie să fie activă). |
+| Portalul cere din nou contul după ce ai mutat dosarul `DinboxWindows` pe alt PC sau în alt cont Windows | E normal: setările salvate ale portalului sunt criptate pentru utilizatorul Windows care le-a salvat și nu se pot citi în altă parte. Intră din nou în cont. |
+| **„Dinbox nu se poate conecta”**, deși internetul merge în browser, iar rețeaua ta are doar IPv6 | Dinbox folosește doar IPv4. Închide Dinbox, deschide `%LOCALAPPDATA%\DinboxWindows\settings.txt` în Notepad, adaugă rândul `ipv4only=0`, salvează și pornește Dinbox din nou. |
 
 ### Canalele
 
