@@ -140,6 +140,16 @@ sealed class Relay : IDisposable {
      Uri logical=new Uri(url);
      // A whole piece of video (not a playlist) comes over several connections at once (see Parallel).
      bool split=!whole&&method=="GET"&&!inHeaders.ContainsKey("Range")&&Regex.IsMatch(logical.AbsolutePath,@"\.(ts|m4s|mp4|m4v|aac|m4a|mp3|cmfv|cmfa|bin)$",RegexOptions.IgnoreCase);
+     if(split){
+       FetchAhead(url,inHeaders);
+       Piece ready=Ready(url);
+       if(ready!=null){
+         Head(client,200,"OK",ready.Type,ready.Data.Length,new List<string>{"Accept-Ranges: bytes"});
+         client.Write(ready.Data,0,ready.Data.Length);
+         lock(logged)if(logged.Add("ahead"))Log("relay: the next pieces are fetched ahead while one plays ("+Short(url)+" came from memory)");
+         return;
+       }
+     }
      for(int hop=0;;hop++){
      var req=Direct(logical);
      req.Method=method;
@@ -202,7 +212,8 @@ sealed class Relay : IDisposable {
        int conns=Parallel(client,resp,finalUri,inHeaders,type,total,ref sent);
        double t=(DateTime.UtcNow-started).TotalSeconds;
        if(sent>1048576&&t>0.5&&sent*8/t<8e6)Log("relay: slow: "+sent/1048576+" MB in "+t.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s ("+(sent*8/t/1e6).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" Mbit/s, "+conns+" connections) from "+Short(url));
-       lock(logged)if(logged.Add("parallel"))Log("relay: video pieces come over up to "+Streams+" connections at once ("+Short(url)+": "+total/1024+" KB over "+conns+")");
+       Adapt(finalUri,sent,t);
+       lock(logged)if(logged.Add("parallel"))Log("relay: video pieces come over several connections at once ("+Short(url)+": "+total/1024+" KB over "+conns+")");
        return;
      }
      if(status>=400)Log("relay: "+Short(url)+": HTTP "+status);
@@ -231,7 +242,28 @@ sealed class Relay : IDisposable {
  // order as they arrive. (A server that ignores ranges answers 200 to the first ask: then it comes in one go.)
  // A part that fails is asked again, up to 3 times.
  const long Chunk=262144;   // 256 KB: an HD piece (2 MB) splits into 8 parts too
- const int Streams=12;
+ const int MinStreams=2,MaxStreams=16,Ahead=2;
+ // How many connections at once: adapted per server from how fast the last pieces came (a piece should come in
+ // at most half its playing time; much faster than that, fewer connections are enough).
+ readonly Dictionary<string,int> streamsOf=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
+ int StreamsFor(Uri u){lock(streamsOf){int n;return streamsOf.TryGetValue(u.Host,out n)?n:6;}}
+ void Adapt(Uri u,long bytes,double seconds){
+   if(bytes<=0||seconds<=0)return;
+   Report(bytes,seconds);
+   Seg seg;
+   lock(segs)segs.TryGetValue(Short(u.AbsoluteUri),out seg);
+   if(seg==null||seg.Duration<=0)return;
+   double ratio=seg.Duration/seconds;   // how many times faster than it plays
+   lock(streamsOf){
+     int n;
+     if(!streamsOf.TryGetValue(u.Host,out n))n=6;
+     int m=ratio<2?Math.Min(MaxStreams,n+2):ratio>6?Math.Max(MinStreams,n-1):n;
+     if(m!=n){streamsOf[u.Host]=m;Log("relay: "+u.Host+": "+m+" connections at once (a "+seg.Duration.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+" s piece came in "+seconds.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s)");}
+   }
+ }
+ // the network's real speed, for the page (the quality choice and the F12 menu)
+ internal Action<long> Speed;
+ void Report(long bytes,double seconds){var cb=Speed;if(cb!=null&&bytes>150000)try{cb((long)(bytes*8/seconds));}catch(Exception){}}
  static long TotalOf(string contentRange){
    var m=Regex.Match(contentRange??"",@"/(\d+)\s*$");
    long t;
@@ -248,7 +280,8 @@ sealed class Relay : IDisposable {
    for(long at=sent;at<total;at+=Chunk)parts.Add(at);
    var running=new Queue<Task<byte[]>>();
    int next=0,used=1;
-   while(next<parts.Count&&running.Count<Streams){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;used++;}
+   int streams=StreamsFor(where);
+   while(next<parts.Count&&running.Count<streams){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;used++;}
    while(running.Count>0&&!stopped){
      byte[] data;
      try{data=running.Dequeue().Result;}   // in order; the others keep coming meanwhile
@@ -257,7 +290,7 @@ sealed class Relay : IDisposable {
      sent+=data.Length;
      if(next<parts.Count){running.Enqueue(Part(where,inHeaders,parts[next],Math.Min(total,parts[next]+Chunk)-1));next++;}
    }
-   return Math.Min(used,Streams);
+   return Math.Min(used,streams);
  }
  Task<byte[]> Part(Uri where,Dictionary<string,string> inHeaders,long from,long to){
    return Task.Run(()=>{
@@ -281,6 +314,80 @@ sealed class Relay : IDisposable {
      }
      throw new IOException("relay: a part of "+Short(where.AbsoluteUri)+" failed: "+(last!=null?last.Message:"stopped"));
    });
+ }
+
+ // ---- fetching ahead
+ // While a piece plays, the next ones (2) already download, over several connections, and wait in memory: the
+ // network never idles between pieces. Only for channels with a single quality: with several, the player picks
+ // the quality from how fast pieces come, and pieces from memory would mislead it.
+ sealed class Piece{internal byte[] Data;internal string Type;}
+ readonly Dictionary<string,Task<Piece>> ahead=new Dictionary<string,Task<Piece>>();
+ readonly Queue<string> aheadOrder=new Queue<string>();
+ void FetchAhead(string url,Dictionary<string,string> inHeaders){
+   Seg seg;
+   lock(segs)segs.TryGetValue(Short(url),out seg);
+   if(seg==null||seg.Several||seg.Next==null)return;
+   var hdr=new Dictionary<string,string>(inHeaders,StringComparer.OrdinalIgnoreCase);
+   lock(ahead){
+     foreach(var n in seg.Next){
+       if(ahead.ContainsKey(n))continue;
+       string next=n;
+       ahead[next]=Task.Run(()=>Whole(next,hdr));
+       aheadOrder.Enqueue(next);
+       while(aheadOrder.Count>8){string old=aheadOrder.Dequeue();ahead.Remove(old);}
+     }
+   }
+ }
+ // a piece fetched ahead (waiting for it if it's still on its way); null when there is none or it failed
+ Piece Ready(string url){
+   Task<Piece> t;
+   lock(ahead){if(!ahead.TryGetValue(Short(url),out t))return null;ahead.Remove(Short(url));}
+   try{return t.Result;}catch(Exception){return null;}
+ }
+ // a whole piece into memory: the first part, then the rest over several connections
+ Piece Whole(string url,Dictionary<string,string> inHeaders){
+   var started=DateTime.UtcNow;
+   Uri where=new Uri(url);
+   string type=null;
+   byte[] first;
+   long total;
+   for(int hop=0;;hop++){
+     var req=Direct(where);
+     string ua;
+     req.UserAgent=inHeaders.TryGetValue("User-Agent",out ua)?ua:userAgent;
+     req.Timeout=20000;req.ReadWriteTimeout=30000;req.AllowAutoRedirect=false;
+     req.AddRange(0,Chunk-1);
+     using(var resp=(HttpWebResponse)req.GetResponse()){
+       int code=(int)resp.StatusCode;
+       string loc=resp.Headers["Location"];
+       if((code==301||code==302||code==307||code==308)&&!string.IsNullOrEmpty(loc)&&hop<5){where=new Uri(where,loc);continue;}
+       if(code!=200&&code!=206)throw new IOException("HTTP "+code);
+       type=resp.ContentType;
+       using(var s=resp.GetResponseStream())using(var ms=new MemoryStream()){s.CopyTo(ms);first=ms.ToArray();}
+       total=code==206?TotalOf(resp.Headers["Content-Range"]):first.Length;
+       if(code==200||total<=first.Length)return new Piece{Data=first,Type=type};
+       where=Logical(resp.ResponseUri);
+       break;
+     }
+   }
+   var data=new byte[total];
+   Array.Copy(first,data,first.Length);
+   var parts=new List<Task<byte[]>>();
+   var starts=new List<long>();
+   int streams=StreamsFor(where);
+   for(long at=first.Length;at<total;at+=Chunk){starts.Add(at);}
+   int nextIdx=0;
+   var running=new Queue<Tuple<long,Task<byte[]>>>();
+   while(nextIdx<starts.Count&&running.Count<streams){long a=starts[nextIdx++];running.Enqueue(Tuple.Create(a,Part(where,inHeaders,a,Math.Min(total,a+Chunk)-1)));}
+   while(running.Count>0&&!stopped){
+     var r=running.Dequeue();
+     byte[] got;
+     try{got=r.Item2.Result;}catch(AggregateException e){throw e.InnerException??e;}
+     Array.Copy(got,0,data,r.Item1,got.Length);
+     if(nextIdx<starts.Count){long a=starts[nextIdx++];running.Enqueue(Tuple.Create(a,Part(where,inHeaders,a,Math.Min(total,a+Chunk)-1)));}
+   }
+   Adapt(where,total,(DateTime.UtcNow-started).TotalSeconds);
+   return new Piece{Data=data,Type=type};
  }
 
  // ---- over IPv4 without the proxy (Ipv4Proxy.cs), so connections to the stream server are kept and reused:
@@ -317,14 +424,47 @@ sealed class Relay : IDisposable {
  // Every address in an HLS playlist (lines and URI="..." attributes) goes through the relay.
  string Rewrite(string text,Uri baseUri){
    var sb=new StringBuilder(text.Length+1024);
+   bool master=text.Contains("#EXT-X-STREAM-INF"),variantNext=false;
+   double dur=0;
+   var variants=new List<string>();
+   var pieces=new List<Tuple<string,double>>();
    foreach(var raw in text.Split('\n')){
      string line=raw.TrimEnd('\r'),t=line.Trim();
      if(t.Length==0){sb.Append('\n');continue;}
-     if(t[0]=='#')sb.Append(Regex.Replace(line,"URI=\"([^\"]*)\"",m=>"URI=\""+Resolve(baseUri,m.Groups[1].Value)+"\"",RegexOptions.IgnoreCase));
-     else sb.Append(Resolve(baseUri,t));
+     if(t[0]=='#'){
+       sb.Append(Regex.Replace(line,"URI=\"([^\"]*)\"",m=>"URI=\""+Resolve(baseUri,m.Groups[1].Value)+"\"",RegexOptions.IgnoreCase));
+       var inf=Regex.Match(t,@"^#EXTINF:\s*([\d.]+)");
+       if(inf.Success)double.TryParse(inf.Groups[1].Value,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out dur);
+       if(t.StartsWith("#EXT-X-STREAM-INF",StringComparison.OrdinalIgnoreCase))variantNext=true;
+     }else{
+       string abs=Absolute(baseUri,t);
+       if(abs!=null){
+         if(master&&variantNext)variants.Add(Short(abs));
+         else if(!master)pieces.Add(Tuple.Create(Short(abs),dur));
+       }
+       variantNext=false;dur=0;
+       sb.Append(Resolve(baseUri,t));
+     }
      sb.Append('\n');
    }
+   lock(segs){
+     foreach(var v in variants)qualitiesOf[v]=variants.Count;
+     int q;
+     bool several=qualitiesOf.TryGetValue(Short(baseUri.AbsoluteUri),out q)&&q>1;
+     for(int i=0;i<pieces.Count;i++)
+       segs[pieces[i].Item1]=new Seg{Duration=pieces[i].Item2,Several=several,Next=pieces.Skip(i+1).Take(Ahead).Select(x=>x.Item1).ToArray()};
+     if(segs.Count>2000)segs.Clear();
+   }
    return sb.ToString();
+ }
+ // ---- the pieces of a playlist: how long each lasts and which come after it (for fetching ahead)
+ sealed class Seg{internal double Duration;internal bool Several;internal string[] Next;}
+ readonly Dictionary<string,Seg> segs=new Dictionary<string,Seg>();
+ readonly Dictionary<string,int> qualitiesOf=new Dictionary<string,int>();   // a media playlist -> how many qualities its channel has
+ static string Absolute(Uri baseUri,string reference){
+   if(Regex.IsMatch(reference,"^https?://",RegexOptions.IgnoreCase))return reference;
+   Uri u;
+   return Uri.TryCreate(baseUri,reference,out u)&&(u.Scheme=="http"||u.Scheme=="https")?u.AbsoluteUri:null;
  }
 
  string Resolve(Uri baseUri,string reference){

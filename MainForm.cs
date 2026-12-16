@@ -165,7 +165,10 @@ class MainForm : Form {
      StartUpdates();
      // Streams (relay, VLC) go out with the browser's own identity: the provider sees one device.
      UserAgent=Program.Setting("useragent")??Core.Settings.UserAgent;
-     try{Relay=new Relay(UserAgent);}catch(Exception e){Log("stream relay didn't start: "+e.Message);}
+     try{
+       Relay=new Relay(UserAgent);
+       Relay.Speed=bps=>{try{BeginInvoke(new Action(()=>{if(Bridge!=null)Bridge.Post(new Dictionary<string,object>{{"t","netspeed"},{"bps",bps}});}));}catch(Exception){}};
+     }catch(Exception e){Log("stream relay didn't start: "+e.Message);}
      var s=Core.Settings;
      s.AreDevToolsEnabled=Program.Opt.Debug;
      s.AreDefaultContextMenusEnabled=Program.Opt.Debug;

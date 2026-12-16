@@ -158,6 +158,14 @@ $partsLine = if (Test-Path -LiteralPath $logCopy) { (Select-String -LiteralPath 
 if ($partsLine -match 'passed') { Write-Host "PASS The relay fetches a video piece over several connections: $($partsLine -replace '^.*test: ', '')" }
 else { Write-Host "FAIL The relay fetches a video piece over several connections: $partsLine"; if ($code -eq 0) { $code = 1 } }
 
+# The relay adapts: the next pieces fetched ahead, the number of connections set from how fast pieces come,
+# and the network's real speed reaches the page
+$aheadOk = (Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'the next pieces are fetched ahead' -SimpleMatch -Quiet)
+$adaptLine = if (Test-Path -LiteralPath $logCopy) { (Select-String -LiteralPath $logCopy -Pattern 'connections at once (a ' -SimpleMatch | Select-Object -First 1).Line } else { '' }
+$speedLine = if (Test-Path -LiteralPath $logCopy) { (Select-String -LiteralPath $logCopy -Pattern 'download speed:' -SimpleMatch | Select-Object -First 1).Line } else { '' }
+if ($aheadOk -and $adaptLine -and $speedLine) { Write-Host "PASS The relay fetches ahead and adapts its connections: $($adaptLine -replace '^.*relay: ', ''); $($speedLine -replace '^.*page: ', '')" }
+else { Write-Host "FAIL The relay fetches ahead and adapts its connections: ahead $aheadOk, adapt '$adaptLine', speed '$speedLine'"; if ($code -eq 0) { $code = 1 } }
+
 # The updater (see above)
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'version comparison test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The updater compares versions' }
 else { Write-Host "FAIL The updater compares versions: $((Select-String -LiteralPath $logCopy -Pattern 'version comparison test' -SimpleMatch | Select-Object -First 1).Line)"; if ($code -eq 0) { $code = 1 } }

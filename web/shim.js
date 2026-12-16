@@ -316,10 +316,13 @@
   try { speed.bps = +localStorage.getItem('dinbox.speed') || 0; } catch (e) { }
   function measured(bytes, ms) {
     if (bytes < 150000 || ms <= 0) return;
-    var bps = bytes * 8 * 1000 / ms;
+    measuredBps(bytes * 8 * 1000 / ms);
+  }
+  function measuredBps(bps) {
     speed.bps = speed.bps ? speed.bps * 0.7 + bps * 0.3 : bps;
     try { localStorage.setItem('dinbox.speed', String(Math.round(speed.bps))); } catch (e) { }
     post({ t: 'speed', bps: Math.round(speed.bps) });
+    if (!speed.logged) { speed.logged = true; log('download speed: ' + mbit(speed.bps) + ' (measured while playing)'); }
   }
   function mbit(bps) { return (bps / 1e6).toFixed(bps < 1e7 ? 1 : 0) + ' Mbit/s'; }
   function levelName(l) { return (l.height ? l.height + 'p' : '?') + ' ' + mbit(l.bitrate || 0); }
@@ -367,8 +370,10 @@
       tryPlay(my);
     });
     hls.on(Hls.Events.FRAG_LOADED, function (ev, d) {
+      // through the relay, the relay reports the network's real speed (netspeed); pieces it fetched ahead come
+      // from memory and would look far faster than the network
+      if (prefs.relay) return;
       try { var st = d.frag.stats; measured(st.loaded || st.total || 0, st.loading.end - st.loading.start); } catch (e) { }
-      if (!speed.logged && speed.bps) { speed.logged = true; log('download speed: ' + mbit(speed.bps) + ' (measured while playing)'); }
     });
     hls.on(Hls.Events.LEVEL_SWITCHED, function (ev, d) {
       if (cur !== my || !hls.levels || !hls.levels[d.level] || my.levelShown === d.level) return;
@@ -910,6 +915,7 @@
       }
       case 'key': appKey(m.code); break;
       case 'notice': showNotice(m.text, m.ms); break;
+      case 'netspeed': if (m.bps > 0 && !prefs.speedFixed) measuredBps(m.bps); break;   // (speedFixed: the self-test sets the speed itself)
     }
   });
 
