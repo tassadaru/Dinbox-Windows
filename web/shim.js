@@ -84,7 +84,12 @@
   }
 
   var box, inner, video, canvas, ctx, layerStyle = { x: 0, y: 0, w: 1, h: 1, top: false };
-  function css(el, props) { for (var k in props) el.style.setProperty(k, props[k], 'important'); }
+  // Only real changes: every style write makes the browser recompute the page's styles.
+  function css(el, props) {
+    for (var k in props) {
+      if (el.style.getPropertyValue(k) !== String(props[k]) || el.style.getPropertyPriority(k) !== 'important') el.style.setProperty(k, props[k], 'important');
+    }
+  }
 
   function ensureLayer() {
     if (box && box.isConnected) return true;
@@ -378,7 +383,32 @@
     clearTimeout(my.timer);
   }
 
+  // Smoothness, for memory.csv: frames the browser decoded and dropped, frames shown late (a frame stays on
+  // screen clearly longer than the film's frame time), the film's frame rate and the screen's refresh rate.
+  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0 };
+  function watchFrames() {
+    if (!video.requestVideoFrameCallback) return;
+    video.requestVideoFrameCallback(function frame(now, md) {
+      if (smooth.last && md.mediaTime > smooth.lastMedia) {
+        var shown = now - smooth.last, filmMs = (md.mediaTime - smooth.lastMedia) * 1000;
+        if (filmMs < 200) {
+          smooth.fps = smooth.fps ? smooth.fps * 0.95 + 50 / filmMs : 1000 / filmMs;
+          if (shown > filmMs * 1.75 + 4) smooth.late++;
+        }
+      }
+      smooth.last = now; smooth.lastMedia = md.mediaTime;
+      video.requestVideoFrameCallback(frame);
+    });
+  }
+  (function countRefresh(t) {
+    smooth.rafs++;
+    if (!smooth.hzSince) smooth.hzSince = t;
+    else if (t - smooth.hzSince >= 2000) { smooth.hz = Math.round(smooth.rafs * 1000 / (t - smooth.hzSince)); smooth.rafs = 0; smooth.hzSince = t; }
+    requestAnimationFrame(countRefresh);
+  })(0);
+
   function hookVideo() {
+    watchFrames();
     video.addEventListener('playing', function () { if (cur && cur.engine !== 'vlc' && cur.engine) started(cur, isFinite(video.duration) ? video.duration : 0); });
     video.addEventListener('waiting', function () { if (cur && cur.engine !== 'vlc' && cur.started) buffering(cur, true); });
     video.addEventListener('ended', function () { if (cur && cur.engine !== 'vlc' && cur.started) completed(cur); });
@@ -583,7 +613,11 @@
           var b = video.buffered, total = 0, ahead = 0, at = video.currentTime;
           for (var i = 0; i < b.length; i++) { total += b.end(i) - b.start(i); if (b.end(i) > at) ahead += b.end(i) - Math.max(b.start(i), at); }
           r.pos = Math.round(at); r.buf = Math.round(total); r.ahead = Math.round(ahead);
+          var q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+          if (q) { r.decoded = q.totalVideoFrames; r.dropped = q.droppedVideoFrames; }
+          r.late = smooth.late; r.fps = Math.round(smooth.fps * 100) / 100;
         } else if (cur) r.pos = Math.round(positionMs() / 1000);
+        r.hz = smooth.hz;
         post(r);
         break;
       }
@@ -749,13 +783,15 @@
   }, true);
 
   // The mouse pointer hides after 3 s without movement in full screen.
-  var idleTimer = 0, cursorStyle = null;
+  var idleTimer = 0, cursorStyle = null, cursorHidden = false;
   function setCursorHidden(hidden) {
+    if (hidden === cursorHidden && cursorStyle) return;   // a mouse move mustn't restyle the page
     if (!cursorStyle) {
       if (!document.documentElement) return;
       cursorStyle = document.createElement('style');
       (document.head || document.documentElement).appendChild(cursorStyle);
     }
+    cursorHidden = hidden;
     cursorStyle.textContent = hidden ? '*{cursor:none!important}' : '';
   }
   function cursorIdle() {

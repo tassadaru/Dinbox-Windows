@@ -126,6 +126,7 @@ class MainForm : Form {
      Core.ProcessFailed+=OnProcessFailed;
      Core.DocumentTitleChanged+=delegate{if(!selfTest)Text=Native.WindowTitle;};
      if(Program.Opt.Debug)Core.WebResourceResponseReceived+=OnResponse;
+     WatchMedia();
      if(selfTest&&portalUrl.StartsWith("https://selftest.dinbox/"))   // the self-test page, on an address of its own
        Core.SetVirtualHostNameToFolderMapping("selftest.dinbox",Path.Combine(Program.Opt.SelfTest,"site"),CoreWebView2HostResourceAccessKind.Allow);
      Log("portal "+portalUrl+", browser "+s.UserAgent+", player "+Bridge.Player);
@@ -283,6 +284,43 @@ class MainForm : Form {
        }
      }
    }
+ }
+
+ // The browser's media log: the decoder it picked (on the graphics card or not) and its own smoothness
+ // figures (roughness, freezing), written to dinbox.log when they change.
+ readonly Dictionary<string,string> mediaSeen=new Dictionary<string,string>();
+ DateTime mediaSmoothLogged;
+ async void WatchMedia(){
+   try{
+     var props=Core.GetDevToolsProtocolEventReceiver("Media.playerPropertiesChanged");
+     props.DevToolsProtocolEventReceived+=(s,e)=>{
+       try{
+         var m=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(e.ParameterObjectAsJson);
+         var list=m.ContainsKey("properties")?m["properties"] as IEnumerable:null;
+         if(list==null)return;
+         var parts=new List<string>();
+         bool smoothness=false;
+         foreach(var o in list){
+           var p=o as IDictionary<string,object>;
+           if(p==null||!p.ContainsKey("name"))continue;
+           string name=Convert.ToString(p["name"]),value=p.ContainsKey("value")?Convert.ToString(p["value"],CultureInfo.InvariantCulture):"";
+           if(!new[]{"kVideoDecoderName","kIsPlatformVideoDecoder","kAudioDecoderName","kRendererName","kResolution","kFramerate","kVideoPlaybackRoughness","kVideoPlaybackFreezing","kHardwareContextReset"}.Contains(name))continue;
+           string old;
+           if(mediaSeen.TryGetValue(name,out old)&&old==value)continue;
+           mediaSeen[name]=value;
+           if(name=="kVideoPlaybackRoughness"||name=="kVideoPlaybackFreezing")smoothness=true;
+           parts.Add(name.Substring(1)+"="+value);
+         }
+         if(parts.Count==0)return;
+         if(smoothness&&parts.Count<=2&&(DateTime.Now-mediaSmoothLogged).TotalSeconds<30)return;   // at most every 30 s
+         if(smoothness)mediaSmoothLogged=DateTime.Now;
+         Log("media: "+string.Join(", ",parts));
+       }catch(Exception){}
+     };
+     var errors=Core.GetDevToolsProtocolEventReceiver("Media.playerErrorsRaised");
+     errors.DevToolsProtocolEventReceived+=(s,e)=>Log("media error: "+(e.ParameterObjectAsJson.Length>400?e.ParameterObjectAsJson.Substring(0,400):e.ParameterObjectAsJson));
+     await Core.CallDevToolsProtocolMethodAsync("Media.enable","{}");
+   }catch(Exception e){Log("media log: "+e.Message);}
  }
 
  void Folded(bool minimized){

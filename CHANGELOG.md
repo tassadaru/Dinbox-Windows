@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.5-beta / included in 0.2.5-beta |
 | 0.2.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.4-beta / included in 0.2.4-beta |
 | 0.2.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | filmele porneau întinse; jurnalul conținea parola / VOD started stretched; the log held the password |
 | 0.2.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | portalul nu se mărea cu fereastra / the portal didn't grow with the window |
@@ -26,6 +27,26 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.5-beta
+
+**Română**
+
+* **Mai puține sacadări:** mișcarea mouse-ului și comenzile repetate ale portalului nu mai fac pagina să se
+  redeseneze degeaba peste film.
+* `memory.csv` notează acum și cât de fluent rulează filmul: cadre decodate, cadre pierdute, cadre afișate
+  cu întârziere, cadrele pe secundă ale filmului și frecvența ecranului. `dinbox.log` notează decodorul
+  folosit (pe placa video sau nu) și cifrele de fluență ale browserului.
+
+**English**
+
+* **Less stutter:** mouse moves and the portal's repeated commands no longer make the page redraw over the
+  film for nothing.
+* `memory.csv` now also records how smoothly the film plays: decoded frames, dropped frames, frames shown
+  late, the film's frames per second and the screen's refresh rate. `dinbox.log` records the decoder in use
+  (on the graphics card or not) and the browser's own smoothness figures.
 
 ---
 
