@@ -149,7 +149,7 @@ screenshots are kept with the run. `tests/page_test.py` tests the page side
 
 A tag `vX.Y.Z` (or a release published on GitHub) builds the release and attaches `Dinbox.exe` and
 `dinbox-update.json` (version, SHA-256, size), which installed copies of Dinbox read to update themselves.
-The release's version comes from its tag (`v0.3b` is 0.3.0-b), and it is offered only to copies with a lower
+The release's version comes from its tag (`v0.3b` is 0.3.0-beta), and it is offered only to copies with a lower
 version, so tag each release higher than the last one.
 
 ## Credits and licences

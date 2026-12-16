@@ -153,7 +153,7 @@ Google Chrome, pe orice sistem.
 
 Un tag `vX.Y.Z` (sau o versiune publicată pe GitHub) construiește versiunea și îi atașează `Dinbox.exe` și
 `dinbox-update.json` (versiune, SHA-256, mărime), pe care îl citesc copiile instalate ca să se actualizeze.
-Versiunea vine din tag (`v0.3b` înseamnă 0.3.0-b) și e oferită doar copiilor cu o versiune mai mică, așa că
+Versiunea vine din tag (`v0.3b` înseamnă 0.3.0-beta) și e oferită doar copiilor cu o versiune mai mică, așa că
 fiecare versiune nouă trebuie să aibă un tag mai mare decât cea dinainte.
 
 ## Mulțumiri și licențe
