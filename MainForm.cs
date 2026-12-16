@@ -419,10 +419,10 @@ class MainForm : Form {
          if(ms.Length<262144)text=Encoding.UTF8.GetString(ms.ToArray());
        }
        if(text!=null){
-         var m=Regex.Match(text,"\"error\"\s*:\s*(\{[^}]*\}|\"[^\"]*\"|\d+|true)");
+         var m=Regex.Match(text,@"""error""\s*:\s*(\{[^}]*\}|""[^""]*""|\d+|true)");
          if(m.Success){
-           var msg=Regex.Match(m.Groups[1].Value,"\"(message|msg|text|description)\"\s*:\s*\"([^\"]{0,160})");
-           var code=Regex.Match(m.Groups[1].Value,"\"code\"\s*:\s*\"?(\w+)");
+           var msg=Regex.Match(m.Groups[1].Value,@"""(message|msg|text|description)""\s*:\s*""([^""]{0,160})");
+           var code=Regex.Match(m.Groups[1].Value,@"""code""\s*:\s*""?(\w+)");
            error=" error"+(code.Success?" "+code.Groups[1].Value:"")+(msg.Success?": "+msg.Groups[2].Value:(m.Groups[1].Value.StartsWith("\"")?": "+m.Groups[1].Value.Trim('"'):""));
          }
        }
