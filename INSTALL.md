@@ -59,8 +59,9 @@ Codul lung afișat trebuie să fie același cu **SHA-256** din notele versiunii.
    info** (*Mai multe informații*), apoi **Run anyway** (*Rulează oricum*). Se întâmplă o singură dată.
 3. Dinbox se deschide **pe tot ecranul** cu portalul Dinbox. **Intră cu contul tău Dinbox**, ca pe TV
    box. Data viitoare ești deja conectat.
-4. Dacă portalul arată o pagină care îți cere să confirmi că **ești om** („Verify you are human”),
-   bifează căsuța: e protecția site-ului portalului, apare rar.
+4. Poate apărea câteva secunde o pagină „Verify you are human” (*Confirmă că ești om*): e protecția
+   Cloudflare a site-ului portalului și de obicei trece singură. Dacă îți cere, bifează căsuța. După aceea,
+   Dinbox o reface singur, în fundal, la fiecare 30 de minute; nu trebuie să faci nimic.
 
 Pentru fereastră în loc de tot ecranul apasă **F11** (din nou F11 pentru tot ecranul). Dinbox ține minte
 cum l-ai lăsat. Portalul se mărește cât fereastra; dacă fereastra nu are forma unui televizor (16:9), rămân
@@ -119,7 +120,23 @@ volum ale tastaturii sau pictograma de difuzor).
 **Forma imaginii** este „Potrivit” (Fit) din start; alta (mărit, întins, 16:9, 4:3) se alege din setările
 portalului, ca pe TV box.
 
-## 5. Cum dezinstalezi
+## 5. Actualizări
+
+Dinbox se actualizează singur (de la versiunea 0.2.13-beta):
+
+1. La pornire și apoi la fiecare 6 ore, caută pe pagina **Releases** o versiune mai nouă.
+2. Dacă găsește, o descarcă în fundal și o verifică. Nu te deranjează cât te uiți la ceva.
+3. Dacă nu rulează nimic, te întreabă: **„Dinbox for Windows … is ready … Update now?”** (*Versiunea nouă e
+   gata. Actualizezi acum?*).
+   * **Yes** (*Da*): Dinbox se închide și se deschide din nou, actualizat, în câteva secunde.
+   * **No** (*Nu*): se actualizează când închizi Dinbox; la pornirea următoare ai versiunea nouă.
+4. Dacă `Dinbox.exe` stă într-un dosar protejat (de exemplu *Program Files*), Windows îți cere o dată
+   permisiunea (**Yes**).
+
+Din **F12** poți căuta imediat (**Check for updates**) sau poți opri căutarea automată (**Update
+automatically**). Versiunea pe care o ai e în **F12 → About**.
+
+## 6. Cum dezinstalezi
 
 1. Închide Dinbox (**Alt+F4**).
 2. Șterge `Dinbox.exe` (și comanda rapidă de pe desktop).
@@ -150,7 +167,7 @@ cu traducerea alături.
 |---|---|
 | Pagina **„Dinbox nu se poate conecta / Dinbox can't connect to the portal”** | Verifică internetul. Dinbox reîncearcă singur la 15 secunde; poți apăsa și **Reîncearcă / Retry**. |
 | Ecran negru sau portalul s-a blocat | Apasă **Ctrl+R** (reîncarcă). Dacă nu ajută: **Alt+F4** și pornește Dinbox din nou. |
-| O pagină cere să confirmi că **ești om** | Bifează căsuța; e protecția site-ului portalului. |
+| O pagină cere să confirmi că **ești om** | De obicei trece singură în câteva secunde; dacă nu, bifează căsuța. E protecția Cloudflare a site-ului portalului. Dacă cere asta în timp ce te uiți, pagina apare peste portal până treci de ea. |
 | Pagina de verificare („Verify you are human”) se reîncarcă singură înainte să apuci să bifezi | Folosește **Dinbox 0.2.1-beta** sau mai nou (0.2.0 avea această problemă). Dacă tot se întâmplă: închide Dinbox, șterge dosarul `%LOCALAPPDATA%\DinboxWindows\WebView2` și pornește din nou. |
 | Portalul cere din nou contul la fiecare pornire | Antivirusul sau un program de curățare șterge `%LOCALAPPDATA%\DinboxWindows\WebView2`. Adaugă dosarul la excepții. |
 | Portalul spune că ai prea multe dispozitive | Pentru portal, PC-ul este un **dispozitiv nou** (model *Windows PC*). Scoate un dispozitiv vechi din contul tău Dinbox sau întreabă furnizorul. Codul dispozitivului e în **F12 → About**. |
@@ -167,7 +184,16 @@ cu traducerea alături.
 | Imaginea sacadează (mișcarea nu e fluentă) | Folosește **Dinbox 0.2.7-beta** sau mai nou, pe tot ecranul (**F11**) sau cu fereastra mărită: ecranul trece pe frecvența filmului (de exemplu 23,976 Hz), dacă o oferă. Verifică în **F12** că **Match the screen to the film** e bifat. Pe un monitor fără 23/24 Hz, folosește **Dinbox 0.2.10-beta** sau mai nou (*Smooth motion*) sau mută fereastra pe televizor. |
 | Imaginea e turtită sau tăiată | Dinbox pornește cu forma „Potrivit” (Fit). Altă formă se alege din setările portalului (potrivit / mărit / întins / 16:9 / 4:3). |
 | Portalul e mic, într-un colț al ferestrei | Folosește **Dinbox 0.2.2-beta** sau mai nou: portalul se mărește cu fereastra. Benzile negre de pe margini sunt normale când fereastra nu are forma 16:9. |
+| Un canal 4K sacadează sau pierde cadre | Folosește **Dinbox 0.2.12-beta** sau mai nou: mișcarea fluentă se oprește singură pentru canalele cu care playerul nu ține pasul. Dacă tot sacadează, [cere ajutor](#cum-ceri-ajutor) cu `dinbox.log` (notează cadrele pierdute) și numele canalului. |
 | Sunetul e prea încet | Volumul Windows (tastele de volum sau pictograma de difuzor). |
+
+### Actualizările
+
+| Ce vezi | Ce faci |
+|---|---|
+| **„Dinbox couldn't check for updates.”** (*Dinbox n-a putut căuta actualizări*) | Verifică internetul și încearcă mai târziu din **F12 → Check for updates**. Dinbox merge mai departe ca înainte. |
+| **„Dinbox couldn't update itself in …”** (*Dinbox nu s-a putut actualiza în dosarul …*) | Dosarul nu se poate scrie (sau ai refuzat permisiunea). Mesajul arată unde e versiunea nouă descărcată: copiaz-o peste vechiul `Dinbox.exe`, sau mută `Dinbox.exe` într-un dosar al tău (de exemplu `Documents\Dinbox`). |
+| Nu apare nicio actualizare, deși pe Releases e o versiune nouă | **F12 → Check for updates**. Actualizarea automată merge de la 0.2.13-beta; dintr-o versiune mai veche, descarcă `Dinbox.exe` de pe Releases o singură dată. |
 
 ### Cum o iei de la capăt
 
@@ -183,7 +209,7 @@ Deschide o problemă (*issue*) la
 
 1. Fișierul **`dinbox.log`** (și `dinbox.old.log`, dacă există): **F12 → Open the log folder**, sau
    **Windows + R**, scrie `%LOCALAPPDATA%\DinboxWindows`, apasă **Enter** și atașează-le de acolo.
-2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.7-beta*) și versiunea de Windows
+2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.13-beta*) și versiunea de Windows
    (*Settings → System → About*).
 3. Ce ai făcut, ce canal și ce mesaj ai văzut (o captură de ecran ajută: **Windows + Shift + S**).
 

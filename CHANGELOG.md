@@ -50,6 +50,8 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 * **F12 → Check for updates** caută imediat; **F12 → Update automatically** oprește căutarea automată.
 * Fiecare release are acum și `dinbox-update.json` (versiunea, SHA-256 și mărimea lui `Dinbox.exe`), pe care
   îl citește actualizarea.
+* README-ul e acum în română (`README.md`), cu varianta în engleză în `README.en.md`; README-ul și ghidurile
+  de instalare descriu actualizările, verificarea Cloudflare din fundal și mișcarea fluentă.
 
 **English**
 
@@ -61,6 +63,8 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 * **F12 → Check for updates** looks right away; **F12 → Update automatically** turns the automatic checks off.
 * Every release now also carries `dinbox-update.json` (the version, SHA-256 and size of `Dinbox.exe`), which
   the updater reads.
+* The README is now in Romanian (`README.md`), with the English one in `README.en.md`; the README and the
+  install guides describe updates, the background Cloudflare check and smooth motion.
 
 ---
 

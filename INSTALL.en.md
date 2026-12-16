@@ -55,8 +55,9 @@ The long code it shows must match the **SHA-256** in the release notes.
    once.
 3. Dinbox opens **full screen** with the Dinbox portal. **Sign in with your Dinbox account**, as on the TV
    box. Next time you're already signed in.
-4. If the portal shows a page asking you to confirm you're **human** ("Verify you are human"), tick the box:
-   it's the portal website's protection, and it's rare.
+4. A "Verify you are human" page may show for a few seconds: it's Cloudflare's protection of the portal's
+   website, and it usually passes by itself. If it asks, tick the box. After that, Dinbox renews it by itself,
+   in the background, every 30 minutes; there's nothing to do.
 
 For a window instead of full screen press **F11** (F11 again for full screen). Dinbox remembers how you
 left it. The portal grows with the window; if the window isn't TV-shaped (16:9), black bars stay at the
@@ -114,7 +115,22 @@ volume keys or the speaker icon).
 **The picture shape** is Fit from the start; another (zoom, stretch, 16:9, 4:3) is chosen in the portal's
 settings, as on the TV box.
 
-## 5. Removing Dinbox
+## 5. Updates
+
+Dinbox updates itself (from version 0.2.13-beta on):
+
+1. When it starts and then every 6 hours, it looks on the **Releases** page for a newer version.
+2. If there is one, it downloads it in the background and checks it. It doesn't disturb you while you watch.
+3. If nothing is playing, it asks: **"Dinbox for Windows … is ready … Update now?"**
+   * **Yes**: Dinbox closes and opens again, updated, in a few seconds.
+   * **No**: it updates when you close Dinbox; next time you start it, you have the new version.
+4. If `Dinbox.exe` sits in a protected folder (*Program Files*, for example), Windows asks for permission
+   once (**Yes**).
+
+From **F12** you can look right away (**Check for updates**) or turn the automatic checks off (**Update
+automatically**). Your version is in **F12 → About**.
+
+## 6. Removing Dinbox
 
 1. Close Dinbox (**Alt+F4**).
 2. Delete `Dinbox.exe` (and the desktop shortcut).
@@ -144,7 +160,7 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 |---|---|
 | The **"Dinbox nu se poate conecta / Dinbox can't connect to the portal"** page | Check the internet connection. Dinbox retries every 15 seconds by itself; you can also press **Reîncearcă / Retry**. |
 | A black screen, or the portal is stuck | Press **Ctrl+R** (reload). If that doesn't help: **Alt+F4** and start Dinbox again. |
-| A page asks you to confirm you're **human** | Tick the box; it's the portal website's protection. |
+| A page asks you to confirm you're **human** | It usually passes by itself in a few seconds; if not, tick the box. It's Cloudflare's protection of the portal's website. If it asks while you're watching, the page shows over the portal until you're through. |
 | The check page ("Verify you are human") reloads by itself before you can tick it | Use **Dinbox 0.2.1-beta** or newer (0.2.0 had this problem). If it still happens: close Dinbox, delete the `%LOCALAPPDATA%\DinboxWindows\WebView2` folder and start again. |
 | The portal asks you to sign in every time | An antivirus or cleaning program deletes `%LOCALAPPDATA%\DinboxWindows\WebView2`. Add the folder to its exceptions. |
 | The portal says you have too many devices | To the portal, the PC is a **new device** (model *Windows PC*). Remove an old device from your Dinbox account or ask the provider. The device code is in **F12 → About**. |
@@ -161,7 +177,16 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 | The picture stutters (motion isn't smooth) | Use **Dinbox 0.2.7-beta** or newer, full screen (**F11**) or maximised: the screen switches to the film's rate (23.976 Hz, for example) if it offers it. Check in **F12** that **Match the screen to the film** is ticked. On a monitor without 23/24 Hz, use **Dinbox 0.2.10-beta** or newer (*Smooth motion*) or move the window to the TV. |
 | The picture is squashed or cut off | Dinbox starts with the Fit shape. Choose another in the portal's settings (fit / zoom / stretch / 16:9 / 4:3). |
 | The portal is small, in a corner of the window | Use **Dinbox 0.2.2-beta** or newer: the portal grows with the window. Black bars at the edges are normal when the window isn't 16:9. |
+| A 4K channel stutters or drops frames | Use **Dinbox 0.2.12-beta** or newer: smooth motion turns itself off for channels the player can't keep up with. If it still stutters, [ask for help](#asking-for-help) with `dinbox.log` (it notes the dropped frames) and the channel's name. |
 | The sound is too quiet | The Windows volume (volume keys or the speaker icon). |
+
+### Updates
+
+| What you see | What to do |
+|---|---|
+| **"Dinbox couldn't check for updates."** | Check the internet and try again later from **F12 → Check for updates**. Dinbox carries on as before. |
+| **"Dinbox couldn't update itself in …"** | The folder can't be written to (or you refused permission). The message shows where the downloaded new version is: copy it over the old `Dinbox.exe`, or move `Dinbox.exe` to a folder of your own (`Documents\Dinbox`, for example). |
+| No update shows up although Releases has a new version | **F12 → Check for updates**. Automatic updates work from 0.2.13-beta on; from an older version, download `Dinbox.exe` from Releases once. |
 
 ### Starting over
 
@@ -177,7 +202,7 @@ Open an issue at
 
 1. The **`dinbox.log`** file (and `dinbox.old.log`, if there is one): **F12 → Open the log folder**, or
    **Windows + R**, type `%LOCALAPPDATA%\DinboxWindows`, press **Enter** and attach them from there.
-2. The Dinbox for Windows version (**F12 → About**, for example *0.2.7-beta*) and the Windows version
+2. The Dinbox for Windows version (**F12 → About**, for example *0.2.13-beta*) and the Windows version
    (*Settings → System → About*).
 3. What you did, which channel, and what message you saw (a screenshot helps: **Windows + Shift + S**).
 
