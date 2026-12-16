@@ -85,6 +85,7 @@ detaliile: [CHANGELOG.md](CHANGELOG.md).
   conexiunea; **F12 → Always the highest video quality** alege mereu cea mai înaltă.
 * **Descărcare adaptivă:** conexiunile se reglează singure (2–32, după cât de repede vin bucățile, în părți mai mici de 128 KB), iar
   următoarele 2 bucăți se descarcă din timp, cât rulează cea curentă.
+* **F12 → Stats on screen:** calitatea, bitrate-ul, viteza, conexiunile și rezerva, pe ecran.
 
 <a name="v0.3.6"></a>
 ### 0.3.6-beta (`v0.3.6b`, cea mai nouă publicată): rezervă mai mare de video, mai multe conexiuni

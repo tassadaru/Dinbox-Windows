@@ -115,6 +115,9 @@ volume keys or the speaker icon).
 * **Always the highest video quality**: on channels with several qualities, starts and stays at the highest.
   Unticked (from the start), Dinbox picks the best quality the connection carries, measured as it plays (the
   speed shows in brackets).
+* **Stats on screen**: a small panel in the corner of the picture with the player, the quality and bitrate,
+  the network speed and connections, how much video is ready, dropped frames and the last quality changes (the
+  panel flashes yellow on a change). Off from the start.
 * **Update automatically**: on from the start; untick it to look only when you choose.
 * **Open the log folder**: `dinbox.log` is there, useful when you ask for help.
 * **About Dinbox for Windows**: the version and this device's code.

@@ -120,6 +120,9 @@ volum ale tastaturii sau pictograma de difuzor).
 * **Always the highest video quality** (*Mereu cea mai bună calitate video*): la canalele cu mai multe calități,
   pornește și rămâne la cea mai înaltă. Debifat (din start), Dinbox alege cea mai bună calitate pe care o duce
   conexiunea, măsurată din mers (viteza apare în paranteză).
+* **Stats on screen** (*Statistici pe ecran*): un panou mic în colțul imaginii cu playerul, calitatea și
+  bitrate-ul, viteza rețelei și conexiunile, cât video e pregătit, cadrele pierdute și ultimele schimbări de
+  calitate (panoul clipește galben la o schimbare). Oprit din start.
 * **Update automatically** (*Actualizează automat*): pornit din start; debifează-l ca să cauți doar când vrei tu.
 * **Open the log folder** (*Deschide dosarul cu jurnalul*): acolo e `dinbox.log`, util când ceri ajutor.
 * **About Dinbox for Windows** (*Despre*): versiunea și codul acestui dispozitiv.

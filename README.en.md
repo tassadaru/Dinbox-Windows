@@ -86,6 +86,7 @@ without a tag were internal tests, included in the next published one. All the d
   carries; **F12 → Always the highest video quality** always picks the highest.
 * **Adaptive downloading:** the connections set themselves (2–32, from how fast pieces arrive, in smaller 128 KB parts), and the next 2
   pieces download ahead while the current one plays.
+* **F12 → Stats on screen:** the quality, bitrate, speed, connections and cushion, on screen.
 
 <a name="v0.3.6"></a>
 ### 0.3.6-beta (`v0.3.6b`, latest published): a bigger video cushion, more connections

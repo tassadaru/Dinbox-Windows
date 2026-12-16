@@ -72,6 +72,9 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   memorie, deci rețeaua nu stă între bucăți. Doar pe canalele cu o singură calitate (pe cele cu mai multe,
   playerul alege calitatea după cât de repede vin bucățile și nu trebuie păcălit).
 * Viteza folosită pentru alegerea calității e acum viteza reală a rețelei, măsurată de Dinbox la descărcare.
+* **F12 → Stats on screen:** un panou în colțul imaginii cu calitatea și bitrate-ul, viteza rețelei și
+  conexiunile, cât video e pregătit, cadrele pierdute și ultimele schimbări de calitate (clipește galben la o
+  schimbare). Oprit din start.
 
 **English**
 
@@ -99,6 +102,9 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   so the network never idles between pieces. Only on single-quality channels (on those with several, the
   player picks the quality from how fast pieces arrive and mustn't be misled).
 * The speed used to pick the quality is now the network's real speed, measured by Dinbox while downloading.
+* **F12 → Stats on screen:** a panel in the corner of the picture with the quality and bitrate, the network
+  speed and connections, how much video is ready, dropped frames and the last quality changes (it flashes
+  yellow on a change). Off from the start.
 
 ## 0.3.6-beta
 
