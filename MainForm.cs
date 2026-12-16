@@ -366,6 +366,7 @@ class MainForm : Form {
  // Nothing playing: the screen goes back to normal after 20 s (not between two channels).
  internal void PlaybackIdle(){
    filmFps=0;
+   AskUpdateWhenIdle();
    if(!DisplayRate.Changed)return;
    if(idle==null){
      idle=new Timer{Interval=20000};
@@ -456,6 +457,7 @@ class MainForm : Form {
 
  // ---- updates (Updater.cs): 20 s after starting, then every 6 hours
  string updateReady,updateVersion;
+ internal string UpdateVersion{get{return updateReady!=null?updateVersion:null;}}   // for the label under the user ID
  bool updateChecking;
  readonly System.Windows.Forms.Timer updateTimer=new System.Windows.Forms.Timer{Interval=20000};
  void StartUpdates(){
@@ -489,9 +491,30 @@ class MainForm : Form {
    }
    updateReady=found.Path;
    updateVersion=found.Version;
+   if(Bridge!=null)Bridge.SendPrefs();
    Log("update: Dinbox "+found.Version+" ("+found.Tag+") downloaded and checked");
    if(manual||Bridge==null||!Bridge.Playing)AskUpdate();
-   else Log("update: something is playing; it installs when Dinbox closes");
+   else{
+     // Live TV starts playing right away: a note over the picture now, the question once you stop watching.
+     Log("update: something is playing; a note on screen, the question when playback stops (or it installs when Dinbox closes)");
+     updateAskWhenIdle=true;
+     if(Bridge!=null)Bridge.Post(new Dictionary<string,object>{{"t","notice"},{"text","Dinbox "+found.Version+" is ready. F12 \u2192 Update now, or it updates when you close Dinbox."},{"ms",15000}});
+   }
+ }
+ bool updateAskWhenIdle;
+ System.Windows.Forms.Timer updateIdleTimer;
+ // Playback stopped: if it stays stopped for 4 s (not just a channel change), ask about the waiting update.
+ void AskUpdateWhenIdle(){
+   if(!updateAskWhenIdle||updateReady==null)return;
+   if(updateIdleTimer==null){
+     updateIdleTimer=new System.Windows.Forms.Timer{Interval=4000};
+     updateIdleTimer.Tick+=delegate{
+       updateIdleTimer.Stop();
+       if(updateAskWhenIdle&&updateReady!=null&&Bridge!=null&&!Bridge.Playing){updateAskWhenIdle=false;AskUpdate();}
+     };
+   }
+   updateIdleTimer.Stop();
+   updateIdleTimer.Start();
  }
  void AskUpdate(){
    if(updateReady==null)return;

@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
+| 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
 | 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-beta / internal test, included in 0.3.0-beta |
 | 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | fără actualizare automată / no automatic updates |
 | 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | canalele 4K pierdeau cadre / 4K channels dropped frames |
@@ -36,6 +37,28 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.1-beta
+
+**Română**
+
+* **Actualizarea se vede și când pornește direct un canal.** Portalul pornește canalul de la ultima dată imediat
+  după deschidere, așa că Dinbox nu întreba niciodată (nu întrerupe ce rulează) și instala doar la închidere,
+  pe tăcute. Acum apare o notă peste imagine pentru 15 secunde („Dinbox … is ready. F12 → Update now, or it
+  updates when you close Dinbox.”), iar întrebarea vine când te oprești din privit (ieși din canal sau film).
+* **Numele și versiunea sub ID-ul de utilizator:** pe ecranul de start al portalului, sub numărul contului din
+  stânga sus, scrie „Dinbox for Windows 0.3.1-beta” (și, când așteaptă, actualizarea gata de instalat).
+
+**English**
+
+* **The update shows even when a channel starts right away.** The portal starts the last channel as soon as it
+  opens, so Dinbox never asked (it doesn't interrupt what's playing) and only installed on closing, silently.
+  Now a note shows over the picture for 15 seconds ("Dinbox … is ready. F12 → Update now, or it updates when
+  you close Dinbox."), and the question comes when you stop watching (leave the channel or film).
+* **Name and version under the user ID:** on the portal's start screen, under the account number at the top
+  left, it says "Dinbox for Windows 0.3.1-beta" (and, while one waits, the update ready to install).
 
 ---
 

@@ -847,6 +847,7 @@
         break;
       }
       case 'key': appKey(m.code); break;
+      case 'notice': showNotice(m.text, m.ms); break;
     }
   });
 
@@ -964,6 +965,79 @@
       send.call(x, d.body === undefined ? null : d.body);
     }
   })();
+
+  // ------------------------------------------------------------------ name and version under the user ID
+  // On the portal's start screen, under the account number at the top left: "Dinbox for Windows 0.3.1-beta", and
+  // an update that is waiting. The label goes into the portal's top bar, right below the number, so it shows and
+  // hides together with it, whichever screen is on display.
+  (function versionLabel() {
+    var lbl = null, idEl = null, placedIn = '';
+    function visible(e) { return !!e && e.isConnected && e.offsetParent !== null && e.offsetWidth > 0; }
+    function findId() {
+      if (visible(idEl) && /^\d{4,12}$/.test((idEl.textContent || '').trim())) return idEl;
+      idEl = null;
+      var all = document.body ? document.body.getElementsByTagName('*') : [];
+      for (var i = 0; i < all.length; i++) {
+        var e = all[i];
+        if (e === lbl || e.children.length || e.closest('#dinbox-video-layer')) continue;
+        if (!/^\d{4,12}$/.test((e.textContent || '').trim()) || !visible(e)) continue;
+        var r = e.getBoundingClientRect();
+        if (r.top >= 0 && r.top < window.innerHeight * 0.15 && r.left < window.innerWidth * 0.5) { idEl = e; break; }
+      }
+      return idEl;
+    }
+    function place() {
+      try {
+        if (!prefs.version) return;
+        var id = findId();
+        if (!id) return;
+        var parent = id.parentNode, want = 'Dinbox for Windows ' + prefs.version + (prefs.update ? '  \u00b7  update ' + prefs.update + ' ready (F12)' : '');
+        if (!lbl) {
+          lbl = document.createElement('div');
+          lbl.className = 'dinbox-version';
+          lbl.style.cssText = 'position:absolute;z-index:5;pointer-events:none;white-space:nowrap;margin:0;padding:0;' +
+            'font:400 17px/1.2 Roboto,Arial,sans-serif;color:rgba(255,255,255,0.55);';
+        }
+        if (lbl.textContent !== want) lbl.textContent = want;
+        if (lbl.parentNode !== parent) {
+          if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+          parent.appendChild(lbl);
+        }
+        var left = id.offsetLeft, top = id.offsetTop + id.offsetHeight + 4;
+        if (id.offsetParent !== parent) {   // the offsets above are from another element: measure against the parent
+          var pr = parent.getBoundingClientRect(), ir = id.getBoundingClientRect();
+          left = ir.left - pr.left; top = ir.bottom - pr.top + 4;
+        }
+        if (lbl.style.left !== Math.round(left) + 'px') lbl.style.left = Math.round(left) + 'px';
+        if (lbl.style.top !== Math.round(top) + 'px') lbl.style.top = Math.round(top) + 'px';
+        var where = String(parent.id || parent.className || parent.tagName).slice(0, 60);
+        if (where !== placedIn) { placedIn = where; log('version label under the user ID (in ' + where + ')'); }
+      } catch (e) { }
+    }
+    setInterval(place, 700);
+  })();
+
+  // ------------------------------------------------------------------ notes from Dinbox.exe over the portal
+  // (an update that is ready, say): bottom centre, for a few seconds, without taking the keys or the mouse.
+  var noticeEl = null, noticeTimer = 0;
+  function showNotice(text, ms) {
+    if (!document.documentElement) return;
+    if (!noticeEl) {
+      noticeEl = document.createElement('div');
+      noticeEl.id = 'dinbox-notice';
+      css(noticeEl, { position: 'fixed', left: '50%', bottom: '48px', transform: 'translateX(-50%)', 'max-width': '80%', padding: '14px 26px',
+        background: 'rgba(10,14,22,.88)', color: '#fff', 'border-radius': '12px', border: '1px solid rgba(255,255,255,.25)',
+        font: '600 20px/1.35 "Segoe UI", Arial, sans-serif', 'text-align': 'center', 'z-index': '2147483647', 'pointer-events': 'none',
+        'box-shadow': '0 6px 24px rgba(0,0,0,.5)', display: 'none', opacity: '1', margin: '0' });
+    }
+    if (!noticeEl.isConnected) document.documentElement.appendChild(noticeEl);
+    noticeEl.textContent = String(text || '');
+    css(noticeEl, { display: 'block' });
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(function () { css(noticeEl, { display: 'none' }); }, Math.max(3000, +ms || 10000));
+    log('notice: ' + noticeEl.textContent);
+  }
+  D.showNotice = showNotice;
 
   // ------------------------------------------------------------------ AndroidApp
 
