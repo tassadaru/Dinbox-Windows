@@ -8,7 +8,7 @@ on the TV box**, with the same account, full screen. The keyboard is the remote 
 No technical knowledge needed: follow the steps in order. The guide quotes Dinbox's buttons and messages
 exactly as they appear. The portal itself looks the same as on the TV box.
 
-> **Beta version.** Dinbox for Windows 0.3 is a test version. If something doesn't work, see
+> **Beta version.** Dinbox for Windows 0.3 is a test version (the newest: 0.3.5-beta). If something doesn't work, see
 > [Troubleshooting](#troubleshooting), and if that doesn't help, [ask for help](#asking-for-help).
 
 ---
@@ -185,6 +185,7 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 | The picture is squashed or cut off | Dinbox starts with the Fit shape. Choose another in the portal's settings (fit / zoom / stretch / 16:9 / 4:3). |
 | The portal is small, in a corner of the window | Use **Dinbox 0.2.2-beta** or newer: the portal grows with the window. Black bars at the edges are normal when the window isn't 16:9. |
 | A 4K channel stutters or drops frames | Use **Dinbox 0.2.12-beta** or newer: smooth motion turns itself off for channels the player can't keep up with. If it still stutters, [ask for help](#asking-for-help) with `dinbox.log` (it notes the dropped frames) and the channel's name. |
+| A 4K channel stops for a few seconds now and then (especially through a VPN) | Use **Dinbox 0.3.5-beta** or newer: it fetches video over several connections at once. If it still stops, [ask for help](#asking-for-help) with `dinbox.log`: its `relay: slow` lines show how fast the video arrives. |
 | The sound is too quiet | The Windows volume (volume keys or the speaker icon). |
 
 ### Updates

@@ -8,7 +8,7 @@ pe care îl ai pe TV box**, cu același cont, pe tot ecranul. Tastatura ține lo
 Nu ai nevoie de cunoștințe tehnice: fă pașii în ordine. Meniul și mesajele lui Dinbox sunt în engleză;
 ghidul le citează exact cum apar și le explică. Portalul în sine arată ca pe TV box.
 
-> **Versiune beta.** Dinbox pentru Windows 0.3 este o versiune de test. Dacă ceva nu merge, vezi
+> **Versiune beta.** Dinbox pentru Windows 0.3 este o versiune de test (cea mai nouă: 0.3.5-beta). Dacă ceva nu merge, vezi
 > [Probleme și soluții](#probleme-și-soluții), iar dacă nu te ajută,
 > [cere ajutor](#cum-ceri-ajutor).
 
@@ -192,6 +192,7 @@ cu traducerea alături.
 | Imaginea e turtită sau tăiată | Dinbox pornește cu forma „Potrivit” (Fit). Altă formă se alege din setările portalului (potrivit / mărit / întins / 16:9 / 4:3). |
 | Portalul e mic, într-un colț al ferestrei | Folosește **Dinbox 0.2.2-beta** sau mai nou: portalul se mărește cu fereastra. Benzile negre de pe margini sunt normale când fereastra nu are forma 16:9. |
 | Un canal 4K sacadează sau pierde cadre | Folosește **Dinbox 0.2.12-beta** sau mai nou: mișcarea fluentă se oprește singură pentru canalele cu care playerul nu ține pasul. Dacă tot sacadează, [cere ajutor](#cum-ceri-ajutor) cu `dinbox.log` (notează cadrele pierdute) și numele canalului. |
+| Un canal 4K se oprește din când în când câteva secunde (mai ales printr-un VPN) | Folosește **Dinbox 0.3.5-beta** sau mai nou: aduce video pe mai multe conexiuni deodată. Dacă tot se oprește, [cere ajutor](#cum-ceri-ajutor) cu `dinbox.log`: liniile `relay: slow` arată cât de repede vine video. |
 | Sunetul e prea încet | Volumul Windows (tastele de volum sau pictograma de difuzor). |
 
 ### Actualizările
