@@ -131,7 +131,7 @@ sealed class Relay : IDisposable {
    s.Write(body,0,body.Length);
  }
 
- void Fetch(Stream client,string method,string url,Dictionary<string,string> inHeaders){
+ void Fetch(Stream client,string method,string url,Dictionary<string,string> inHeaders,bool whole=false){
    HttpWebResponse resp=null;
    var started=DateTime.UtcNow;
    long sent=0;
@@ -139,7 +139,7 @@ sealed class Relay : IDisposable {
      // Redirects are followed here, so that each hop goes out over IPv4 (Direct).
      Uri logical=new Uri(url);
      // A whole piece of video (not a playlist) comes over several connections at once (see Parallel).
-     bool split=method=="GET"&&!inHeaders.ContainsKey("Range")&&!Regex.IsMatch(logical.AbsolutePath,@"\.m3u8?$",RegexOptions.IgnoreCase);
+     bool split=!whole&&method=="GET"&&!inHeaders.ContainsKey("Range")&&Regex.IsMatch(logical.AbsolutePath,@"\.(ts|m4s|mp4|m4v|aac|m4a|mp3|cmfv|cmfa|bin)$",RegexOptions.IgnoreCase);
      for(int hop=0;;hop++){
      var req=Direct(logical);
      req.Method=method;
@@ -192,8 +192,13 @@ sealed class Relay : IDisposable {
        client.Write(body,0,body.Length);
        return;
      }
-     long total;
-     if(split&&status==206&&!playlist&&(total=TotalOf(resp.Headers["Content-Range"]))>0){
+     long total=split&&status==206?TotalOf(resp.Headers["Content-Range"]):-1;
+     if(split&&status==206&&total<=0){   // a part of unknown size: asked again in one go
+       resp.Close();resp=null;
+       Fetch(client,method,url,inHeaders,true);
+       return;
+     }
+     if(split&&status==206&&!playlist){
        int conns=Parallel(client,resp,finalUri,inHeaders,type,total,ref sent);
        double t=(DateTime.UtcNow-started).TotalSeconds;
        if(sent>1048576&&t>0.5&&sent*8/t<8e6)Log("relay: slow: "+sent/1048576+" MB in "+t.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s ("+(sent*8/t/1e6).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" Mbit/s, "+conns+" connections) from "+Short(url));
