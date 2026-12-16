@@ -28,7 +28,7 @@ sealed class Relay : IDisposable {
    var b=new byte[12];
    using(var r=RandomNumberGenerator.Create())r.GetBytes(b);
    key=B64(b);
-   ServicePointManager.DefaultConnectionLimit=Math.Max(ServicePointManager.DefaultConnectionLimit,64);
+   ServicePointManager.DefaultConnectionLimit=Math.Max(ServicePointManager.DefaultConnectionLimit,128);
    ServicePointManager.Expect100Continue=false;
    int workers,io;
    ThreadPool.GetMinThreads(out workers,out io);
@@ -241,8 +241,8 @@ sealed class Relay : IDisposable {
  // less than a channel needs. A piece is asked in 256 KB parts, up to 12 at a time, and handed to the player in
  // order as they arrive. (A server that ignores ranges answers 200 to the first ask: then it comes in one go.)
  // A part that fails is asked again, up to 3 times.
- const long Chunk=262144;   // 256 KB: an HD piece (2 MB) splits into 8 parts too
- const int MinStreams=2,MaxStreams=16,Ahead=2;
+ const long Chunk=131072;   // 128 KB: small parts, so even an HD piece (2 MB) splits into 16
+ const int MinStreams=2,MaxStreams=32,Ahead=2;
  // How many connections at once: adapted per server from how fast the last pieces came (a piece should come in
  // at most half its playing time; much faster than that, fewer connections are enough).
  readonly Dictionary<string,int> streamsOf=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
