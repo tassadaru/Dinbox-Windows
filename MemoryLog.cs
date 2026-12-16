@@ -14,7 +14,7 @@ sealed class MemoryLog : IDisposable {
  internal static readonly string FilePath=Path.Combine(Program.DataDir,"memory.csv");
  const string Header="time,dinbox_private_mb,dinbox_workingset_mb,dinbox_dotnet_mb,dinbox_handles,dinbox_threads,"+
    "browser_mb,renderers_mb,renderers,gpu_mb,other_mb,webview2_total_mb,page_js_mb,page_dom_nodes,page_listeners,"+
-   "player,position_s,buffered_s,buffered_ahead_s,vlc_frames,video_fps,screen_hz,decoded_frames,dropped_frames,late_frames,frame_holds,uneven_frames";
+   "player,position_s,buffered_s,buffered_ahead_s,vlc_frames,video_fps,screen_hz,decoded_frames,dropped_frames,late_frames,frame_holds,uneven_frames,smooth_motion";
  const double MB=1024*1024;
  readonly MainForm form;
  readonly CoreWebView2Environment env;
@@ -83,7 +83,7 @@ sealed class MemoryLog : IDisposable {
      }
      string row=string.Join(",",new[]{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),F(priv),F(ws),F(dotnet),handles.ToString(),threads.ToString(),
        F(browser),F(renderers),renderCount.ToString(),F(gpu),F(other),F(browser+renderers+gpu+other),js,nodes,listeners,
-       P("engine"),P("pos"),P("buf"),P("ahead"),P("frames"),P("fps"),P("hz"),P("decoded"),P("dropped"),P("late"),P("holds"),P("uneven")});
+       P("engine"),P("pos"),P("buf"),P("ahead"),P("frames"),P("fps"),P("hz"),P("decoded"),P("dropped"),P("late"),P("holds"),P("uneven"),P("smooth")});
      Write(row);
      player=null;
      if(form.Bridge!=null)form.Bridge.Post(new Dictionary<string,object>{{"t","memory"}});   // for the next row

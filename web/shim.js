@@ -83,7 +83,7 @@
     screenW = Math.round(w * dpr); screenH = Math.round(h * dpr);
   }
 
-  var box, inner, video, canvas, ctx, layerStyle = { x: 0, y: 0, w: 1, h: 1, top: false };
+  var box, inner, video, canvas, smoothEl, ctx, layerStyle = { x: 0, y: 0, w: 1, h: 1, top: false };
   // Only real changes: every style write makes the browser recompute the page's styles.
   function css(el, props) {
     for (var k in props) {
@@ -101,9 +101,10 @@
       inner = document.createElement('div');
       video = document.createElement('video');
       canvas = document.createElement('canvas');
+      smoothEl = document.createElement('canvas');
       css(box, { position: 'fixed', margin: '0', padding: '0', border: '0', overflow: 'hidden', background: '#000', 'pointer-events': 'none', display: 'none', 'box-sizing': 'border-box', transform: 'none', opacity: '1' });
       css(inner, { position: 'absolute', margin: '0', padding: '0', border: '0', overflow: 'hidden' });
-      [video, canvas].forEach(function (el) {
+      [video, smoothEl, canvas].forEach(function (el) {
         css(el, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', margin: '0', padding: '0', border: '0', background: 'transparent', 'object-fit': 'contain', display: 'none', 'max-width': 'none', 'max-height': 'none', transform: 'none', opacity: '1', visibility: 'visible' });
       });
       video.setAttribute('playsinline', '');
@@ -111,6 +112,7 @@
       video.controls = false;
       inner.appendChild(video);
       inner.appendChild(canvas);
+      inner.appendChild(smoothEl);   // over the video while smooth motion draws it (never shown with VLC's canvas)
       box.appendChild(inner);
       ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
       hookVideo();
@@ -172,6 +174,7 @@
       css(inner, { left: '0', top: '0', width: '100%', height: '100%' });
     }
     css(video, { 'object-fit': fit });
+    css(smoothEl, { 'object-fit': fit });
     // VLC's canvas: placed by the video's real shape (non-square pixels, decoder padding), not its pixel size.
     var iw = inner.clientWidth || bw, ih = inner.clientHeight || bh, dar = canvasShape();
     if (!dar || fit === 'fill') css(canvas, { left: '0', top: '0', width: '100%', height: '100%', 'object-fit': 'fill' });
@@ -390,7 +393,10 @@
   // holds: how many screen refreshes each film frame stayed up. A 24 fps film on a 60 Hz screen alternates
   // 2 and 3 (even); anything else (1, or 4 and more) is an uneven frame, which shows as stutter.
   var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0, durs: [], posted: 0 };
-  function newStream() { smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
+  // smooth motion's state (see below)
+  var sm = { on: false, gl: null, failed: false, frames: [], offs: [], lat: [], refr: [], lastRaf: 0, checked: 0, lastFrameAt: 0,
+             delay: 0, drawn: '', shown: false, why: 'not started', draws: 0, blends: 0, misses: 0, probe: null };
+  function newStream() { smOff(''); smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
   function median(list) { var a = list.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
@@ -418,6 +424,8 @@
         }
       }
       smooth.last = now; smooth.lastMedia = md.mediaTime;
+      sm.lastFrameAt = now;
+      if (sm.on) smFrame(now, md);
       // The film's frame rate, once steady (2 s of frames), so that Dinbox.exe can match the screen to it.
       if (cur && cur.engine !== 'vlc' && smooth.fps && smooth.steady && Math.abs(smooth.fps - smooth.posted) / smooth.fps > 0.01) {
         smooth.posted = smooth.fps;
@@ -427,13 +435,148 @@
     });
   }
   (function countRefresh(t) {
+    if (sm.lastRaf && t > sm.lastRaf) { sm.refr.push(t - sm.lastRaf); if (sm.refr.length > 120) sm.refr.shift(); }
+    sm.lastRaf = t;
+    if (t - sm.checked > 1000) { sm.checked = t; smCheck(); }
+    if (sm.on) smDraw(t);
     smooth.rafs++;
     if (!smooth.hzSince) smooth.hzSince = t;
     else if (t - smooth.hzSince >= 2000) { smooth.hz = Math.round(smooth.rafs * 1000 / (t - smooth.hzSince)); smooth.rafs = 0; smooth.hzSince = t; }
     requestAnimationFrame(countRefresh);
   })(0);
 
+  // ------------------------------------------------------------------ smooth motion
+  // A 24 fps film on a 60 Hz screen: each frame stays up for 2 refreshes, then 3, then 2... (judder), whatever
+  // the decoder. When the screen can't be set to a multiple of the film's rate, Dinbox draws the film itself,
+  // one picture per refresh: a refresh during which the film changes frame shows both frames, mixed by how much
+  // of that refresh each covers (what madVR calls smooth motion). Motion then moves at an even pace.
+  // The picture runs about two refreshes behind the sound (some 35 ms), less than the eye notices.
+  function smPeriod() {
+    if (sm.refr.length < 30) return 0;
+    var a = sm.refr.slice().sort(function (x, y) { return x - y; });
+    return a[a.length >> 1];
+  }
+  function smWhyNot() {
+    if (prefs.smooth === false) return 'off in the menu';
+    if (!cur || !cur.started || !cur.engine || cur.engine === 'vlc' || !video || video.style.display === 'none') return 'no film';
+    if (sm.failed) return 'no WebGL';
+    var R = smPeriod();
+    if (!R || !smooth.steady || !smooth.fps) return 'measuring';
+    var hz = 1000 / R, ratio = hz / smooth.fps;
+    if (smooth.fps > hz * 0.97) return 'film ' + smooth.fps.toFixed(3) + ' fps is not slower than the screen (' + hz.toFixed(2) + ' Hz)';
+    if (Math.abs(ratio - Math.round(ratio)) < 0.03) return 'the screen (' + hz.toFixed(2) + ' Hz) suits the film (' + smooth.fps.toFixed(3) + ' fps)';
+    return '';
+  }
+  function smCheck() {
+    var why = smWhyNot();
+    if (!why && !sm.on) smOn();
+    else if (why && sm.on) smOff(why);
+    else if (why && why !== sm.why && why !== 'measuring' && why !== 'no film') { sm.why = why; log('smooth motion not needed: ' + why); }
+  }
+  function smInit() {
+    if (sm.gl) return true;
+    var gl = null;
+    try { gl = smoothEl.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { }
+    if (!gl) { sm.failed = true; log('smooth motion: no WebGL'); return false; }
+    function shader(type, src) { var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; }
+    var prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision highp float;uniform sampler2D a,b;uniform float w;varying vec2 uv;void main(){gl_FragColor=mix(texture2D(a,uv),texture2D(b,uv),w);}'));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { sm.failed = true; log('smooth motion: shader failed'); return false; }
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    var p = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(p);
+    gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1i(gl.getUniformLocation(prog, 'a'), 0);
+    gl.uniform1i(gl.getUniformLocation(prog, 'b'), 1);
+    sm.w = gl.getUniformLocation(prog, 'w');
+    smoothEl.addEventListener('webglcontextlost', function (e) { e.preventDefault(); sm.gl = null; sm.failed = true; smOff('WebGL was lost'); });
+    sm.gl = gl;
+    return true;
+  }
+  function smOn() {
+    if (!smInit()) return;
+    var R = smPeriod();
+    sm.on = true; sm.frames = []; sm.offs = []; sm.lat = []; sm.drawn = ''; sm.shown = false;
+    sm.delay = 2 * R + 2;
+    sm.why = '';
+    log('smooth motion on: film ' + smooth.fps.toFixed(3) + ' fps on a ' + (1000 / R).toFixed(2) + ' Hz screen (' + (1000 / R / smooth.fps).toFixed(2) + ' refreshes per frame)');
+  }
+  function smOff(why) {
+    if (!sm.on) { if (why) sm.why = why; return; }
+    sm.on = false;
+    if (smoothEl) css(smoothEl, { display: 'none' });
+    if (sm.gl) sm.frames.forEach(function (f) { sm.gl.deleteTexture(f.tex); });
+    sm.frames = [];
+    sm.why = why || 'stopped';
+    log('smooth motion off' + (why ? ': ' + why : '') + ' (' + sm.draws + ' pictures, ' + sm.blends + ' mixed, ' + sm.misses + ' late frames, delay ' + Math.round(sm.delay) + ' ms)');
+  }
+  function smRestart() { sm.offs = []; sm.lat = []; }   // a pause, a seek or a stall moves the film's clock
+  function smFrame(now, md) {
+    var gl = sm.gl;
+    if (!gl) return;
+    var m = md.mediaTime * 1000, E = md.expectedDisplayTime || now, last = sm.frames[sm.frames.length - 1];
+    if (last && (m <= last.m || m - last.m > 1000)) { sm.frames.forEach(function (f) { gl.deleteTexture(f.tex); }); sm.frames = []; smRestart(); }
+    var w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return;
+    if (smoothEl.width !== w || smoothEl.height !== h) { smoothEl.width = w; smoothEl.height = h; gl.viewport(0, 0, w, h); sm.drawn = ''; }
+    var tex = sm.frames.length >= 4 ? sm.frames.shift().tex : gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video); }
+    catch (e) { gl.deleteTexture(tex); sm.failed = true; smOff('the film cannot be drawn (' + e.name + ')'); return; }
+    sm.frames.push({ m: m, tex: tex });
+    // The film's clock: when a frame was due (its media time plus an offset). A frame is shown at the first
+    // refresh after it is due, so the smallest offset of the last 48 frames is the clock's.
+    var off = E - m, c = sm.offs.length ? Math.min.apply(null, sm.offs) : off;
+    if (off > c + 100) smRestart();   // the film stood still (a stall without events)
+    sm.offs.push(off); if (sm.offs.length > 48) sm.offs.shift();
+    sm.lat.push(E - now); if (sm.lat.length > 48) sm.lat.shift();
+  }
+  function smDraw(t) {
+    var gl = sm.gl, f = sm.frames, n = f.length;
+    if (!gl || !n || !sm.offs.length) return;
+    var R = smPeriod() || 16.7, F = 1000 / (smooth.fps || 24);
+    var lat = sm.lat.slice().sort(function (x, y) { return x - y; })[sm.lat.length >> 1];
+    var c = Math.min.apply(null, sm.offs);
+    // This refresh will be on screen at t + lat and covers the film from a to a + R (media time, delayed).
+    var a = t + lat - sm.delay - c, b = a + R, i = n - 1;
+    while (i > 0 && f[i].m > a) i--;
+    var A = f[i], B = f[i + 1], w = 0;
+    if (a < f[0].m) { A = f[0]; B = null; }
+    else if (B && B.m < b) w = Math.min(1, (b - B.m) / R);
+    else if (!B && b > A.m + F + 1 && !video.paused && !(cur && cur.buffering) && t - sm.lastFrameAt < 3 * F) {
+      // the next frame is not here yet: draw a little later in the film's time from now on
+      sm.misses++;
+      if (sm.delay < 4 * R) { sm.delay += R / 4; if (sm.misses % 4 === 1) log('smooth motion: delay ' + Math.round(sm.delay) + ' ms'); }
+    }
+    if (w > 0.98) { A = B; B = null; w = 0; }
+    else if (w < 0.02) { B = null; w = 0; }
+    var key = A.m + '|' + (B ? B.m + '|' + w.toFixed(2) : '');
+    if (key === sm.drawn) return;
+    sm.drawn = key;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B ? B.tex : A.tex);
+    gl.uniform1f(sm.w, w);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    sm.draws++; if (B) sm.blends++;
+    if (sm.probe) { var px = new Uint8Array(4); gl.readPixels(smoothEl.width >> 1, smoothEl.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sm.probe(px, w); sm.probe = null; }
+    if (!sm.shown) { sm.shown = true; css(smoothEl, { display: 'block' }); }
+  }
+  D.smoothState = function () {
+    return { on: sm.on, why: sm.why, draws: sm.draws, blends: sm.blends, misses: sm.misses, delay: Math.round(sm.delay), period: smPeriod(), fps: smooth.fps, shown: !!(smoothEl && smoothEl.style.display === 'block') };
+  };
+  D.smoothProbe = function (cb) { sm.probe = cb; };
+
   function hookVideo() {
+    ['pause', 'play', 'seeking', 'waiting', 'ratechange'].forEach(function (ev) { video.addEventListener(ev, smRestart); });
     watchFrames();
     video.addEventListener('playing', function () { if (cur && cur.engine !== 'vlc' && cur.engine) started(cur, isFinite(video.duration) ? video.duration : 0); });
     video.addEventListener('waiting', function () { if (cur && cur.engine !== 'vlc' && cur.started) buffering(cur, true); });
@@ -448,6 +591,7 @@
     if (!ensureLayer()) return;
     css(video, { display: which === 'video' ? 'block' : 'none' });
     css(canvas, { display: which === 'canvas' ? 'block' : 'none' });
+    if (which !== 'video') smOff('');
   }
 
   // --- common player events, sent to the portal as the Android app sends them
@@ -459,7 +603,9 @@
       my.dur = Math.max(0, Math.round(durationSeconds || 0));
       log('playing (' + my.engine + ')' + (my.dur ? ', ' + my.dur + ' s' : ''));
       fire('onVideoBufferingEnd');
-      fire('onVideoStart', [my.dur]);
+      // in milliseconds, as the Android player reports it (the portal divides by 1000; in seconds it showed a
+      // 4-hour film as 15 s long and stopped its clock there)
+      fire('onVideoStart', [Math.round(Math.max(0, durationSeconds || 0) * 1000)]);
       reportTracksSoon();
       post({ t: 'playing', engine: my.engine, url: safeUrl(my.url) });
     } else if (my.buffering) {
@@ -649,6 +795,7 @@
           r.late = smooth.late; r.fps = Math.round(smooth.fps * 100) / 100;
           r.holds = '1:' + smooth.holds[1] + ' 2:' + smooth.holds[2] + ' 3:' + smooth.holds[3] + ' 4+:' + smooth.holds[4];
           r.uneven = smooth.uneven;
+          r.smooth = sm.on ? 'on' : 'off';
         } else if (cur) r.pos = Math.round(positionMs() / 1000);
         r.hz = smooth.hz;
         post(r);

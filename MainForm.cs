@@ -512,6 +512,12 @@ class MainForm : Form {
      Log("match the screen to the film: "+(MatchRate?"on":"off"));
      if(MatchRate)RateForWindow();else Task.Run(()=>DisplayRate.Restore());
    }));
+   bool smoothMotion=Program.Setting("smoothmotion")!="0";
+   menu.Items.Add(item("Smooth motion when the screen can't match the film",smoothMotion,()=>{
+     Program.Save("smoothmotion",smoothMotion?"0":"1");
+     Log("smooth motion: "+(smoothMotion?"off":"on"));
+     if(Bridge!=null)Bridge.SendPrefs();
+   }));
    menu.Items.Add(item("Reload Dinbox\tCtrl+R",false,ReloadPortal));
    menu.Items.Add(new ToolStripSeparator());
    menu.Items.Add(item("Open the log folder",false,()=>Native.Open(Program.DataDir)));

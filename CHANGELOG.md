@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.9-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.9-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | ceasul filmului se oprea la 15 s / the film's clock stopped at 15 s |
 | 0.2.8-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.9-beta / included in 0.2.9-beta |
 | 0.2.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.8-beta / included in 0.2.8-beta |
 | 0.2.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.7-beta / included in 0.2.7-beta |
@@ -31,6 +32,38 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.10-beta
+
+**Română**
+
+* **Ceasul și bara filmului merg până la capăt.** Dinbox îi spunea portalului lungimea filmului în secunde,
+  dar portalul o așteaptă în milisecunde, ca de la playerul Android: un film de 4 ore apărea lung de 15
+  secunde, iar după 15 secunde timpul și bara nu se mai mișcau. Acum lungimea e în milisecunde.
+* **Mișcare fluentă pe ecranele de 60 Hz** (*Smooth motion*). Un film de 24 de cadre pe secundă pe un ecran de
+  60 Hz ține fiecare cadru pe ecran 2, apoi 3 reîmprospătări, pe rând, oricât de bun ar fi decodorul; de aici
+  sacadarea. Când ecranul nu poate trece pe frecvența filmului (monitorul tău de 1920x1200 are doar 59 și
+  60 Hz), Dinbox desenează el filmul, câte o imagine la fiecare reîmprospătare: când cadrul se schimbă în
+  mijlocul unei reîmprospătări, imaginea le amestecă pe cele două, după cât din ea acoperă fiecare (ca
+  „smooth motion” din madVR). Mișcarea merge astfel în ritm egal. Imaginea vine cu circa 35 ms după sunet,
+  sub ce se observă. Se oprește singur când ecranul se potrivește cu filmul; se poate opri din **F12**.
+* Decodarea video se face pe placa video (în jurnal: `D3D11VideoDecoder`, `IsPlatformVideoDecoder=true`).
+
+**English**
+
+* **The film's clock and bar run to the end.** Dinbox told the portal the film's length in seconds, but the
+  portal expects milliseconds, as from the Android player: a 4-hour film showed as 15 seconds long, and after
+  15 seconds the time and the bar stopped moving. The length is now in milliseconds.
+* **Smooth motion on 60 Hz screens.** A 24 fps film on a 60 Hz screen keeps each frame up for 2, then 3
+  refreshes in turn, however good the decoder; that is the stutter. When the screen can't switch to the
+  film's rate (your 1920x1200 monitor offers only 59 and 60 Hz), Dinbox draws the film itself, one picture per
+  refresh: when the frame changes in the middle of a refresh, that picture mixes the two frames by how much
+  of the refresh each covers (like madVR's "smooth motion"). Motion then moves at an even pace. The picture
+  runs about 35 ms behind the sound, less than anyone notices. It turns itself off when the screen matches the
+  film, and can be turned off in **F12**.
+* Video is decoded on the graphics card (in the log: `D3D11VideoDecoder`, `IsPlatformVideoDecoder=true`).
 
 ---
 
