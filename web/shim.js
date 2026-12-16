@@ -385,10 +385,19 @@
 
   // Smoothness, for memory.csv: frames the browser decoded and dropped, frames shown late (a frame stays on
   // screen clearly longer than the film's frame time), the film's frame rate and the screen's refresh rate.
-  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0 };
+  // holds: how many screen refreshes each film frame stayed up. A 24 fps film on a 60 Hz screen alternates
+  // 2 and 3 (even); anything else (1, or 4 and more) is an uneven frame, which shows as stutter.
+  var smooth = { late: 0, last: 0, lastMedia: 0, fps: 0, rafs: 0, hz: 0, hzSince: 0, shownAt: 0, holds: [0, 0, 0, 0, 0], uneven: 0 };
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
     video.requestVideoFrameCallback(function frame(now, md) {
+      var at = md.expectedDisplayTime || now;
+      if (smooth.shownAt && smooth.hz && smooth.fps) {
+        var refreshes = Math.round((at - smooth.shownAt) * smooth.hz / 1000), even = smooth.hz / smooth.fps;
+        smooth.holds[refreshes >= 4 ? 4 : refreshes < 1 ? 1 : refreshes]++;
+        if (refreshes < Math.floor(even) || refreshes > Math.ceil(even)) smooth.uneven++;
+      }
+      smooth.shownAt = at;
       if (smooth.last && md.mediaTime > smooth.lastMedia) {
         var shown = now - smooth.last, filmMs = (md.mediaTime - smooth.lastMedia) * 1000;
         if (filmMs < 200) {
@@ -616,6 +625,8 @@
           var q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
           if (q) { r.decoded = q.totalVideoFrames; r.dropped = q.droppedVideoFrames; }
           r.late = smooth.late; r.fps = Math.round(smooth.fps * 100) / 100;
+          r.holds = '1:' + smooth.holds[1] + ' 2:' + smooth.holds[2] + ' 3:' + smooth.holds[3] + ' 4+:' + smooth.holds[4];
+          r.uneven = smooth.uneven;
         } else if (cur) r.pos = Math.round(positionMs() / 1000);
         r.hz = smooth.hz;
         post(r);
