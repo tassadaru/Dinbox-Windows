@@ -91,3 +91,34 @@ jobs:
           } else {
             gh release create $tag build/Dinbox.exe build/dinbox-update.json --title $title --notes-file build/release-notes.md @extra
           }
+
+      # The "Download Dinbox.exe" links in the README and the guides (between <!-- download:start --> and
+      # <!-- download:end -->) now point at this release, with its version.
+      - name: Point the download links at this release
+        if: (github.ref_type == 'tag' || github.event.inputs.release_tag != '') && steps.test.outcome == 'success'
+        shell: powershell
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          $tag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } else { $env:GITHUB_REF_NAME }
+          $version = (Get-Content build/version.txt -TotalCount 1).Trim()
+          git fetch -q origin main
+          git checkout -q -B main origin/main
+          $changed = @()
+          foreach ($f in 'README.md', 'README.en.md', 'INSTALL.md', 'INSTALL.en.md') {
+            $text = [IO.File]::ReadAllText((Resolve-Path $f))
+            $new = [regex]::Replace($text, '(?s)(<!-- download:start -->)(.*?)(<!-- download:end -->)', {
+              param($m)
+              $block = [regex]::Replace($m.Groups[2].Value, 'releases/download/[^/)\s]+/Dinbox\.exe', "releases/download/$tag/Dinbox.exe")
+              $block = [regex]::Replace($block, '\b\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?', $version)
+              $m.Groups[1].Value + $block + $m.Groups[3].Value
+            })
+            if ($new -ne $text) { [IO.File]::WriteAllText((Resolve-Path $f), $new, (New-Object Text.UTF8Encoding($false))); $changed += $f }
+          }
+          if ($changed.Count) {
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -q -m "Download links: Dinbox.exe $version ($tag) [skip ci]" -- $changed
+            git push -q origin main
+            Write-Host "Download links now point at $tag ($version): $($changed -join ', ')"
+          } else { Write-Host "Download links already point at $tag" }

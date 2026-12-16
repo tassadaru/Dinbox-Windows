@@ -217,9 +217,12 @@ if (Test-Path -LiteralPath $changelog) {
 $changesText = ($changes -join "`r`n").Trim()
 if (-not $changesText) { Write-Warning "CHANGELOG.md has no '## $Version' section." }
 $vlcLine = if ($NoVlc) { 'VLC: uses the installed VLC 3 (64-bit)' } else { "VLC $VlcVersion (built in)" }
+# The release's own Dinbox.exe, one click away (the tag is known when the workflow builds a release)
+$releaseTag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } elseif ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { '' }
 $notes = @(
     "**Dinbox for Windows $Version**",
     '',
+    $(if ($releaseTag) { "### ⬇️ [Descarcă / Download Dinbox.exe]($repoUrl/releases/download/$releaseTag/Dinbox.exe)`r`n`r`nUn clic și descărcarea pornește; nimic de instalat. / One click and the download starts; nothing to install.`r`n" } else { '' }),
     "**Cum instalezi și rezolvi problemele / How to install and fix problems:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
     '',
     $(if ($prerelease) { "Aceasta este o versiune de test. Dacă ceva nu merge, [deschide un issue]($repoUrl/issues) și atașează ``%LOCALAPPDATA%\DinboxWindows\dinbox.log``. / This is a test release. If something doesn't work, [open an issue]($repoUrl/issues) and attach ``%LOCALAPPDATA%\DinboxWindows\dinbox.log``.`n" } else { '' }),

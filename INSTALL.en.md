@@ -8,7 +8,7 @@ on the TV box**, with the same account, full screen. The keyboard is the remote 
 No technical knowledge needed: follow the steps in order. The guide quotes Dinbox's buttons and messages
 exactly as they appear. The portal itself looks the same as on the TV box.
 
-> **Beta version.** Dinbox for Windows 0.2 is a test version. If something doesn't work, see
+> **Beta version.** Dinbox for Windows 0.3 is a test version. If something doesn't work, see
 > [Troubleshooting](#troubleshooting), and if that doesn't help, [ask for help](#asking-for-help).
 
 ---
@@ -26,8 +26,13 @@ exactly as they appear. The portal itself looks the same as on the TV box.
 
 ## 1. Download
 
-1. Open the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)** page.
-2. Under the newest version (the top one), under **Assets**, click **`Dinbox.exe`** (about 57 MB).
+<!-- download:start -->
+1. Click here: **[⬇️ Download Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.1b/Dinbox.exe)** (version 0.3.1-beta, about 57 MB). The download starts
+   right away, into your *Downloads* folder.
+<!-- download:end -->
+2. If the link doesn't work: open the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)**
+   page and, under the newest version (the top one), under **Assets**, click **`Dinbox.exe`**. Whichever
+   version you take, Dinbox updates itself to the newest.
 3. If the browser warns that the file *"isn't commonly downloaded"*:
    * **Edge:** click **⋯** next to the download → **Keep** → **Show more** → **Keep anyway**.
    * **Chrome:** click **Keep**.

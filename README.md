@@ -2,6 +2,13 @@
 
 # Dinbox pentru Windows
 
+<!-- download:start -->
+### ⬇️ [Descarcă Dinbox pentru Windows](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.1b/Dinbox.exe)
+
+Un clic și descărcarea pornește: `Dinbox.exe`, versiunea 0.3.1-beta, cam 57 MB, nimic de instalat. Apoi
+urmează [ghidul pas cu pas](INSTALL.md). Dinbox se actualizează singur de acolo încolo.
+<!-- download:end -->
+
 **Instalare și probleme:** [Română](INSTALL.md) · [English](INSTALL.en.md)  
 **Ce e nou:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -43,8 +50,11 @@ același cont ca pe TV box**, pe tot ecranul PC-ului. Nu mai instalezi nimic: ni
 
 ## Descărcare
 
-Deschide **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)** și descarcă `Dinbox.exe`
-(cam 57 MB). Ghidul pas cu pas e în [română](INSTALL.md) și [engleză](INSTALL.en.md).
+<!-- download:start -->
+**[⬇️ Descarcă Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.1b/Dinbox.exe)** (versiunea 0.3.1-beta, cam 57 MB) sau alege o versiune de pe pagina
+**[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)**.
+<!-- download:end -->
+Ghidul pas cu pas e în [română](INSTALL.md) și [engleză](INSTALL.en.md).
 Versiunile marcate **Pre-release** sunt de test. Dacă ceva nu merge, deschide o
 [problemă (issue)](https://github.com/tassadaru/Dinbox-Windows/issues) și atașează
 `%LOCALAPPDATA%\DinboxWindows\dinbox.log`.

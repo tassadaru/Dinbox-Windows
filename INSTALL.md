@@ -8,7 +8,7 @@ pe care îl ai pe TV box**, cu același cont, pe tot ecranul. Tastatura ține lo
 Nu ai nevoie de cunoștințe tehnice: fă pașii în ordine. Meniul și mesajele lui Dinbox sunt în engleză;
 ghidul le citează exact cum apar și le explică. Portalul în sine arată ca pe TV box.
 
-> **Versiune beta.** Dinbox pentru Windows 0.2 este o versiune de test. Dacă ceva nu merge, vezi
+> **Versiune beta.** Dinbox pentru Windows 0.3 este o versiune de test. Dacă ceva nu merge, vezi
 > [Probleme și soluții](#probleme-și-soluții), iar dacă nu te ajută,
 > [cere ajutor](#cum-ceri-ajutor).
 
@@ -27,8 +27,13 @@ ghidul le citează exact cum apar și le explică. Portalul în sine arată ca p
 
 ## 1. Descarcă
 
-1. Deschide pagina **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)**.
-2. La cea mai nouă versiune (prima de sus), la **Assets**, apasă pe **`Dinbox.exe`** (cam 57 MB).
+<!-- download:start -->
+1. Apasă aici: **[⬇️ Descarcă Dinbox.exe](https://github.com/tassadaru/Dinbox-Windows/releases/download/v0.3.1b/Dinbox.exe)** (versiunea 0.3.1-beta, cam 57 MB). Descărcarea
+   pornește imediat, în dosarul *Downloads* (*Descărcări*).
+<!-- download:end -->
+2. Dacă linkul nu merge: deschide pagina **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)**
+   și, la cea mai nouă versiune (prima de sus), la **Assets**, apasă pe **`Dinbox.exe`**. Orice versiune ai
+   lua, Dinbox se actualizează singur la cea mai nouă.
 3. Dacă browserul avertizează că fișierul *nu este descărcat frecvent* („isn't commonly
    downloaded”):
    * **Edge:** apasă **⋯** lângă descărcare → **Keep** (*Păstrează*) → **Show more** → **Keep
