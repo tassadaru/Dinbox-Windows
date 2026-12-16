@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.12-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.11-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | canalele 4K pierdeau cadre / 4K channels dropped frames |
 | 0.2.10-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | „authorization key has expired” la fiecare 30 de minute / every 30 minutes |
 | 0.2.9-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | ceasul filmului se oprea la 15 s / the film's clock stopped at 15 s |
 | 0.2.8-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.9-beta / included in 0.2.9-beta |
@@ -33,6 +34,28 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.12-beta
+
+**Română**
+
+* **Canalele 4K nu mai pierd cadre din cauza mișcării fluente.** Pe un canal 4K de 50 de cadre pe secundă,
+  playerul browserului pierdea cam 20 de cadre pe secundă cât timp *Smooth motion* redesena fiecare cadru 4K.
+  Acum Dinbox urmărește cadrele pierdute: dacă playerul pierde clar mai multe cu mișcarea fluentă decât fără,
+  o oprește pentru acel canal și notează în jurnal câte pierde fără ea.
+* `dinbox.log` notează cadrele pierdute de player (o dată la 10 secunde, cât timp se întâmplă).
+* Frecvența reală a canalelor care pierd cadre (de exemplu 50 în loc de 25), din cadrele decodate.
+
+**English**
+
+* **4K channels no longer drop frames because of smooth motion.** On a 4K channel at 50 frames per second, the
+  browser player dropped about 20 frames a second while *Smooth motion* redrew every 4K frame. Dinbox now
+  watches the dropped frames: if the player drops clearly more with smooth motion than without, it turns it off
+  for that channel and notes in the log how many it drops without it.
+* `dinbox.log` notes the frames the player drops (once every 10 seconds, while it happens).
+* The real frame rate of channels that drop frames (50 rather than 25, for example), from the decoded frames.
 
 ---
 

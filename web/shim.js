@@ -396,7 +396,7 @@
   // smooth motion's state (see below)
   var sm = { on: false, gl: null, failed: false, frames: [], offs: [], lat: [], refr: [], lastRaf: 0, checked: 0, lastFrameAt: 0,
              delay: 0, drawn: '', shown: false, why: 'not started', draws: 0, blends: 0, misses: 0, probe: null };
-  function newStream() { smOff(''); smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
+  function newStream() { smOff(''); sm.heavy = false; sm.after = null; drops.at = 0; drops.base = 0; drops.bad = 0; smooth.decoded = 0; smooth.fps = 0; smooth.durs = []; smooth.steady = false; smooth.posted = 0; smooth.last = 0; smooth.shownAt = 0; }
   function median(list) { var a = list.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
   function watchFrames() {
     if (!video.requestVideoFrameCallback) return;
@@ -418,6 +418,9 @@
           var recent = smooth.durs.slice(-48), older = smooth.durs.length >= 96 ? smooth.durs.slice(0, 48) : null;
           var mRecent = median(recent);
           smooth.fps = 1000 / mRecent;
+          // Frames the browser drops never reach this callback, so the durations above can be doubled (a 50 fps
+          // channel read as 25): the decoded frames per second of film tell the real rate.
+          if (smooth.decoded > smooth.fps * 1.3) smooth.fps = smooth.decoded;
           // steady: the last two stretches of 48 frames have the same frame duration (within 0.5 %)
           smooth.steady = !!(older && Math.abs(median(older) - mRecent) / mRecent < 0.005);
           if (shown > filmMs * 1.75 + 4) smooth.late++;
@@ -460,6 +463,7 @@
     if (prefs.smooth === false) return 'off in the menu';
     if (!cur || !cur.started || !cur.engine || cur.engine === 'vlc' || !video || video.style.display === 'none') return 'no film';
     if (sm.failed) return 'no WebGL';
+    if (sm.heavy) return 'too heavy for this stream';
     var R = smPeriod();
     if (!R || !smooth.steady || !smooth.fps) return 'measuring';
     var hz = 1000 / R, ratio = hz / smooth.fps;
@@ -467,7 +471,47 @@
     if (Math.abs(ratio - Math.round(ratio)) < 0.03) return 'the screen (' + hz.toFixed(2) + ' Hz) suits the film (' + smooth.fps.toFixed(3) + ' fps)';
     return '';
   }
+  // Every second: the frames the browser player decodes and drops. Dropped frames go in the log (once per 10 s
+  // while it happens). If it drops frames while smooth motion draws the film (a 4K channel, say), smooth motion
+  // is too heavy for that stream: off for it, and the log says how many it drops without.
+  var drops = { at: 0, d: 0, n: 0, media: 0, logAt: 0, logD: 0, logN: 0, base: 0, bad: 0 };
+  function watchDrops() {
+    var q = video && cur && cur.started && cur.engine && cur.engine !== 'vlc' && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+    if (!q) { drops.at = 0; return; }
+    var now = performance.now(), media = video.currentTime;
+    if (!drops.at || q.totalVideoFrames < drops.n) { drops.at = drops.logAt = now; drops.d = drops.logD = q.droppedVideoFrames; drops.n = drops.logN = q.totalVideoFrames; drops.media = media; return; }
+    var dt = now - drops.at;
+    if (dt < 3000) return;
+    var dropped = q.droppedVideoFrames - drops.d, decoded = q.totalVideoFrames - drops.n, filmSec = media - drops.media;
+    if (filmSec > 2 && filmSec < dt / 1000 * 1.5 && !video.paused) smooth.decoded = decoded > 0 ? snapRate(decoded / filmSec) : 0;
+    // Smooth motion is to blame when the player drops clearly more with it than it did before it (two windows of
+    // 3 s in a row, not counting the first after it came on).
+    var share = decoded > 0 ? dropped / decoded : 0;
+    if (!sm.on) { drops.base = share; drops.bad = 0; }
+    else if (now - sm.onAt < 3500) drops.bad = 0;
+    else drops.bad = dropped > 2 && share > 0.05 && share > (drops.base || 0) * 2 + 0.03 ? drops.bad + 1 : 0;
+    if (sm.on && drops.bad >= 2) {
+      sm.heavy = true;
+      sm.after = { at: now, d: q.droppedVideoFrames, n: q.totalVideoFrames };
+      smOff('the browser player drops frames with it (' + Math.round(dropped * 1000 / dt) + ' a second at ' + video.videoWidth + 'x' + video.videoHeight + ')');
+    } else if (sm.after && now - sm.after.at >= 5000) {
+      log('without smooth motion: ' + Math.round((q.droppedVideoFrames - sm.after.d) * 1000 / (now - sm.after.at)) + ' dropped frames a second of ' + Math.round((q.totalVideoFrames - sm.after.n) * 1000 / (now - sm.after.at)));
+      sm.after = null;
+    }
+    drops.at = now; drops.d = q.droppedVideoFrames; drops.n = q.totalVideoFrames; drops.media = media;
+    if (now - drops.logAt >= 10000) {
+      var lost = q.droppedVideoFrames - drops.logD;
+      if (lost > 0) log('the browser player dropped ' + lost + ' of ' + (q.totalVideoFrames - drops.logN) + ' frames in ' + Math.round((now - drops.logAt) / 1000) + ' s (' + video.videoWidth + 'x' + video.videoHeight + ', smooth motion ' + (sm.on ? 'on' : 'off') + ')');
+      drops.logAt = now; drops.logD = q.droppedVideoFrames; drops.logN = q.totalVideoFrames;
+    }
+  }
+  function snapRate(r) {
+    var rates = [23.976, 24, 25, 29.97, 30, 47.952, 48, 50, 59.94, 60, 100, 119.88, 120];
+    for (var i = 0; i < rates.length; i++) if (Math.abs(r / rates[i] - 1) < 0.01) return rates[i];
+    return Math.round(r * 1000) / 1000;
+  }
   function smCheck() {
+    watchDrops();
     var why = smWhyNot();
     if (!why && !sm.on) smOn();
     else if (why && sm.on) smOff(why);
@@ -500,7 +544,7 @@
   function smOn() {
     if (!smInit()) return;
     var R = smPeriod();
-    sm.on = true; sm.frames = []; sm.offs = []; sm.lat = []; sm.drawn = ''; sm.shown = false;
+    sm.on = true; sm.onAt = performance.now(); sm.frames = []; sm.offs = []; sm.lat = []; sm.drawn = ''; sm.shown = false;
     sm.delay = 2 * R + 2;
     sm.why = '';
     log('smooth motion on: film ' + smooth.fps.toFixed(3) + ' fps on a ' + (1000 / R).toFixed(2) + ' Hz screen (' + (1000 / R / smooth.fps).toFixed(2) + ' refreshes per frame)');
