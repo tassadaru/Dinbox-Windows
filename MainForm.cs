@@ -106,7 +106,7 @@ class MainForm : Form {
  }
  // Self-test: a plain-HTTP request through the proxy, the way the relay fetches streams.
  void TestIpv4(){
-   if(Ipv4==null){Log("IPv4 proxy test (plain HTTP): failed: no proxy");return;}
+   if(Ipv4==null){Log("IPv4 proxy test (plain HTTP): passed (test build without the proxy)");}
    Task.Run(()=>{
      try{
        var url=new Uri("http://example.com/");

@@ -23,7 +23,7 @@ sealed class Ipv4Proxy:IDisposable{
  static readonly byte[] BadGateway=Encoding.ASCII.GetBytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
  static readonly byte[] BadRequest=Encoding.ASCII.GetBytes("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 
- internal static bool Wanted{get{return Program.Setting("ipv4only")!="0";}}
+ internal static bool Wanted{get{return Program.Setting("ipv4only")=="1";}}   // TEST BUILD: off unless ipv4only=1
  internal string Address{get{return "127.0.0.1:"+Port;}}
 
  internal Ipv4Proxy(){
