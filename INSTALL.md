@@ -63,7 +63,8 @@ Codul lung afișat trebuie să fie același cu **SHA-256** din notele versiunii.
    bifează căsuța: e protecția site-ului portalului, apare rar.
 
 Pentru fereastră în loc de tot ecranul apasă **F11** (din nou F11 pentru tot ecranul). Dinbox ține minte
-cum l-ai lăsat.
+cum l-ai lăsat. Portalul se mărește cât fereastra; dacă fereastra nu are forma unui televizor (16:9), rămân
+benzi negre pe margini.
 
 ## 4. Cum folosești Dinbox
 
@@ -149,6 +150,7 @@ cu traducerea alături.
 | Imagine fără sunet sau sunet fără imagine | **F12 → Player → VLC only**. |
 | Imaginea sacadează | **F12 → Player**: încearcă cealaltă variantă (*VLC only* sau *Automatic*). Închide alte programe grele. |
 | Imaginea e turtită sau tăiată | Alege forma imaginii din setările portalului (potrivit / mărit / întins / 16:9 / 4:3). |
+| Portalul e mic, într-un colț al ferestrei | Folosește **Dinbox 0.2.2-beta** sau mai nou: portalul se mărește cu fereastra. Benzile negre de pe margini sunt normale când fereastra nu are forma 16:9. |
 | Sunetul e prea încet | Volumul Windows (tastele de volum sau pictograma de difuzor). |
 
 ### Cum o iei de la capăt
@@ -165,7 +167,7 @@ Deschide o problemă (*issue*) la
 
 1. Fișierul **`dinbox.log`** (și `dinbox.old.log`, dacă există): **F12 → Open the log folder**, sau
    **Windows + R**, scrie `%LOCALAPPDATA%\DinboxWindows`, apasă **Enter** și atașează-le de acolo.
-2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.1-beta*) și versiunea de Windows
+2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.2-beta*) și versiunea de Windows
    (*Settings → System → About*).
 3. Ce ai făcut, ce canal și ce mesaj ai văzut (o captură de ecran ajută: **Windows + Shift + S**).
 

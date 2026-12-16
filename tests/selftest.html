@@ -7,6 +7,7 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="height=720, width=1280, user-scalable=no"/>
 <title>Dinbox self-test</title>
 <style>
   html, body { margin: 0; height: 100%; background: transparent; color: #fff; font: 22px 'Segoe UI', Arial, sans-serif; overflow: hidden; }
@@ -55,9 +56,14 @@ function waitFor(test, ms, what) {
   });
 }
 var shotWaiters = {};
+var resized = null;
 chrome.webview.addEventListener('message', function (e) {
   if (e.data && e.data.t === 'selftest-shot' && shotWaiters[e.data.name]) { shotWaiters[e.data.name](); delete shotWaiters[e.data.name]; }
+  if (e.data && e.data.t === 'selftest-resized' && resized) { resized(e.data); resized = null; }
 });
+function resize(w, h) {   // asks Dinbox.exe for a window of this size, then lets the page settle
+  return new Promise(function (resolve) { resized = resolve; host({ a: 'resize', w: w, h: h }); }).then(function (r) { return sleep(1500).then(function () { return r; }); });
+}
 function shot(name) {
   return new Promise(function (resolve) { shotWaiters[name] = resolve; host({ a: 'shot', name: name }); setTimeout(resolve, 10000); });
 }
@@ -172,6 +178,17 @@ async function run() {
     AndroidApp.setVideoPlayerModifier('vlc_default');
     try { return await play('vlc-chosen', media + 'hls/index.m3u8', 'vlc', { timeout: 60000, shape: 16 / 9 }); }
     finally { AndroidApp.setVideoPlayerModifier('exoplayer'); AndroidApp.CallSub('VideoStop', true); }
+  });
+  await test('The page fills the window, like a TV', async function () {
+    if (!crossSite) return 'skipped (no Dinbox.exe)';
+    var seen = [];
+    for (var size of [[960, 540], [900, 640], [1000, 500]]) {
+      var r = await resize(size[0], size[1]);
+      seen.push(r.w + 'x' + r.h + ' window: page box ' + r.box + ', page ' + innerWidth + 'x' + innerHeight);
+      if (Math.abs(innerWidth - 1280) > 3 || Math.abs(innerHeight - 720) > 3) throw new Error(seen.join('; '));
+    }
+    await shot('scaled');
+    return seen.join('; ');
   });
   var ok = results.every(function (r) { return r.ok; });
   step(ok ? 'all passed' : 'FAILED');

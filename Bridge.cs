@@ -88,6 +88,12 @@ class Bridge {
        if(vlc!=null)vlc.SetVolume(Volume);
        break;
      case "host": form.HostCommand(S(m,"a")); break;
+     case "viewport":{
+       double iw;
+       double.TryParse(S(m,"iw"),NumberStyles.Float,CultureInfo.InvariantCulture,out iw);
+       form.PageViewport((int)N(m,"w"),(int)N(m,"h"),iw);
+       break;
+     }
      case "playing": Log("playing with "+S(m,"engine")+": "+S(m,"url")); break;
      case "failed": Log("couldn't play "+S(m,"url")+": "+S(m,"reason")); break;
      case "selftest": form.SelfTestMessage(m); break;

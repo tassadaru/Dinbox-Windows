@@ -59,7 +59,8 @@ The long code it shows must match the **SHA-256** in the release notes.
    it's the portal website's protection, and it's rare.
 
 For a window instead of full screen press **F11** (F11 again for full screen). Dinbox remembers how you
-left it.
+left it. The portal grows with the window; if the window isn't TV-shaped (16:9), black bars stay at the
+edges.
 
 ## 4. Using Dinbox
 
@@ -144,6 +145,7 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 | Picture without sound, or sound without picture | **F12 → Player → VLC only**. |
 | The picture stutters | **F12 → Player**: try the other choice (*VLC only* or *Automatic*). Close other heavy programs. |
 | The picture is squashed or cut off | Choose the picture shape in the portal's settings (fit / zoom / stretch / 16:9 / 4:3). |
+| The portal is small, in a corner of the window | Use **Dinbox 0.2.2-beta** or newer: the portal grows with the window. Black bars at the edges are normal when the window isn't 16:9. |
 | The sound is too quiet | The Windows volume (volume keys or the speaker icon). |
 
 ### Starting over
@@ -160,7 +162,7 @@ Open an issue at
 
 1. The **`dinbox.log`** file (and `dinbox.old.log`, if there is one): **F12 → Open the log folder**, or
    **Windows + R**, type `%LOCALAPPDATA%\DinboxWindows`, press **Enter** and attach them from there.
-2. The Dinbox for Windows version (**F12 → About**, for example *0.2.1-beta*) and the Windows version
+2. The Dinbox for Windows version (**F12 → About**, for example *0.2.2-beta*) and the Windows version
    (*Settings → System → About*).
 3. What you did, which channel, and what message you saw (a screenshot helps: **Windows + Shift + S**).
 

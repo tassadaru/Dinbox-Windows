@@ -183,7 +183,20 @@
     var d = canvas.width / canvas.height;
     return Math.abs(d / (16 / 9) - 1) < 0.03 ? 16 / 9 : d;   // until VLC knows: 1280x736 is 16:9 with padding
   }
-  window.addEventListener('resize', function () { applyAspect(); });
+  // The page's own size (its viewport meta: width=1280, height=720 for the portal) and how wide it sees itself:
+  // Dinbox.exe scales the page to the window from these, as the Android box scales it to the TV.
+  var viewportTimer = 0;
+  function reportViewport() {
+    var m = document.querySelector('meta[name="viewport" i]'), c = m ? m.getAttribute('content') || '' : '';
+    var w = /(?:^|[,;\s])width\s*=\s*(\d+)/i.exec(c), h = /(?:^|[,;\s])height\s*=\s*(\d+)/i.exec(c);
+    if (w) post({ t: 'viewport', w: +w[1], h: h ? +h[1] : 0, iw: window.innerWidth, ih: window.innerHeight });
+  }
+  document.addEventListener('DOMContentLoaded', reportViewport);
+  window.addEventListener('resize', function () {
+    applyAspect();
+    clearTimeout(viewportTimer);
+    viewportTimer = setTimeout(reportViewport, 500);
+  });
 
   // ------------------------------------------------------------------ player
 

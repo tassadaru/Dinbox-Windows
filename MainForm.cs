@@ -20,7 +20,7 @@ class MainForm : Form {
  internal Bridge Bridge;
  internal string UserAgent;   // Android-style, for the stream servers (VLC and the relay); the portal page keeps the browser's own
  internal Relay Relay;
- readonly WebView2 web=new WebView2{Dock=DockStyle.Fill};
+ readonly WebView2 web=new WebView2();
  readonly Label status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.Gainsboro,BackColor=Color.Black,Font=new Font("Segoe UI",14),Text="Dinbox"};
  readonly string portalUrl;
  readonly string portalDomain;
@@ -28,6 +28,11 @@ class MainForm : Form {
  bool fullscreen,folded;
  int lastCommandTick;
  string lastCommand;
+ // The portal is a fixed-size page (<meta name="viewport" content="width=1280, height=720">). The Android box
+ // scales it to the whole TV; Dinbox does the same in the largest area of that shape in the window.
+ Size design=new Size(1280,720);
+ double zoomFix=1;
+ bool zoomChecked;
  FormBorderStyle savedBorder;
  Rectangle savedBounds;
  FormWindowState savedState;
@@ -49,7 +54,10 @@ class MainForm : Form {
    portalDomain=Uri.TryCreate(portalUrl,UriKind.Absolute,out u)?Domain(u.Host):"";
    Load+=async delegate{await Init();};
    Shown+=delegate{if(!Program.Opt.Windowed&&Program.Setting("fullscreen")!="0")SetFullscreen(true);};
-   Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);};
+   Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);LayoutPage();};
+   DpiChanged+=delegate{LayoutPage();};
+   var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
+   if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
    FormClosing+=delegate{if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
  }
 
@@ -89,6 +97,7 @@ class MainForm : Form {
      var env=await CoreWebView2Environment.CreateAsync(null,folder,options);
      await web.EnsureCoreWebView2Async(env);
      Core=web.CoreWebView2;
+     LayoutPage();
      Bridge=new Bridge(this,env);
      string chrome=Regex.Match(env.BrowserVersionString??"","^\\d+").Value;
      if(chrome.Length==0)chrome="130";
@@ -165,7 +174,7 @@ class MainForm : Form {
 
  void OnNavigationCompleted(object sender,CoreWebView2NavigationCompletedEventArgs e){
    status.Visible=false;
-   if(e.IsSuccess){Bridge.SendPrefs();web.Focus();return;}
+   if(e.IsSuccess){LayoutPage();Bridge.SendPrefs();web.Focus();return;}
    var error=e.WebErrorStatus;
    Log("page didn't open: "+error+", HTTP "+e.HttpStatusCode);
    // A server's own error or check page (HTTP 403, 503...) stays visible; network failures get the retry page.
@@ -222,6 +231,55 @@ class MainForm : Form {
      Directory.CreateDirectory(Path.GetDirectoryName(path));
      using(var f=File.Create(path))await stream.CopyToAsync(f);
    }catch(Exception x){Log("dump: "+x.Message);}
+ }
+
+ static bool Scaling{get{return Program.Setting("scale")!="0";}}
+
+ // The page area: the portal's shape, as large as fits and centred (black around it, like a TV picture),
+ // zoomed so that the page sees its own size (1280x720 CSS pixels) however big the window is.
+ internal void LayoutPage(){
+   var c=ClientSize;
+   if(c.Width<=0||c.Height<=0||WindowState==FormWindowState.Minimized)return;
+   if(!Scaling){
+     web.Bounds=new Rectangle(Point.Empty,c);
+     if(Core!=null)web.ZoomFactor=1;
+     return;
+   }
+   double ratio=(double)design.Width/design.Height;
+   int w=c.Width,h=(int)Math.Round(w/ratio);
+   if(h>c.Height){h=c.Height;w=(int)Math.Round(h*ratio);}
+   var box=new Rectangle((c.Width-w)/2,(c.Height-h)/2,w,h);
+   if(box!=web.Bounds){web.Bounds=box;zoomChecked=false;}
+   if(Core==null)return;
+   double zoom=w/(design.Width*(DeviceDpi/96.0))*zoomFix;
+   zoom=Math.Max(0.25,Math.Min(5,zoom));
+   if(Math.Abs(web.ZoomFactor-zoom)>0.0005)web.ZoomFactor=zoom;
+ }
+
+ // The portal page says what size it was made for and how wide it sees itself (shim.js).
+ internal void PageViewport(int w,int h,double innerWidth){
+   if(w>=320&&w<=3840){
+     if(h<180||h>2160)h=(int)Math.Round(w*9/16.0);
+     if(w!=design.Width||h!=design.Height){
+       design=new Size(w,h);
+       zoomFix=1;
+       zoomChecked=false;
+       Program.Save("viewport",w+"x"+h);
+       Log("portal page size "+w+"x"+h);
+       LayoutPage();
+       return;
+     }
+     // Corrects the zoom once if the page isn't as wide as planned (an unusual display scale).
+     if(Scaling&&!zoomChecked&&innerWidth>0){
+       zoomChecked=true;
+       double off=innerWidth/design.Width;
+       if(Math.Abs(off-1)>0.01){
+         zoomFix=Math.Max(0.5,Math.Min(2,zoomFix*off));
+         Log("page zoom corrected by "+off.ToString("0.###",CultureInfo.InvariantCulture));
+         LayoutPage();
+       }
+     }
+   }
  }
 
  void Folded(bool minimized){
@@ -379,6 +437,11 @@ class MainForm : Form {
      m.TryGetValue("ok",out ok);
      m.TryGetValue("detail",out detail);
      FinishSelfTest("A server's check page is left alone",ok is bool&&(bool)ok,Convert.ToString(detail));
+   }else if((a as string)=="resize"){
+     SetFullscreen(false);
+     WindowState=FormWindowState.Normal;
+     ClientSize=new Size(Convert.ToInt32(m["w"]),Convert.ToInt32(m["h"]));
+     Bridge.Post(new Dictionary<string,object>{{"t","selftest-resized"},{"w",ClientSize.Width},{"h",ClientSize.Height},{"box",web.Width+"x"+web.Height}});
    }else if((a as string)=="fullscreen"){
      SetFullscreen(m.ContainsKey("on")&&m["on"] is bool&&(bool)m["on"]);
    }

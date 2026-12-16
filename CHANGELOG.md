@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | portalul nu se mărea cu fereastra / the portal didn't grow with the window |
 | 0.2.0-beta | 15 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | verificarea portalului se reîncărca la nesfârșit; folosește 0.2.1-beta / the portal's check kept reloading; use 0.2.1-beta |
 | 0.1.7-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.2.0-beta / superseded by 0.2.0-beta |
 | 0.1.6-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.7-beta / internal test, included in 0.1.7-beta |
@@ -23,6 +24,26 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.2-beta
+
+**Română**
+
+* **Portalul umple fereastra, ca pe TV.** Portalul e o pagină de mărime fixă (1280×720); TV box-ul o
+  mărește pe tot ecranul, dar Dinbox o lăsa mică, în colțul ferestrei mărite. Acum Dinbox o mărește cât
+  încape în fereastră, în fereastră normală, mărită sau pe tot ecranul. Dacă fereastra nu are forma 16:9,
+  rămân benzi negre pe margini, ca la un televizor.
+* Testul automat verifică acum și asta, la mai multe mărimi de fereastră.
+
+**English**
+
+* **The portal fills the window, as on the TV.** The portal is a fixed-size page (1280×720); the TV box
+  enlarges it to the whole screen, but Dinbox left it small, in the corner of a maximised window. Now Dinbox
+  enlarges it as much as fits, in a normal, maximised or full-screen window. If the window isn't 16:9 in
+  shape, black bars stay at the edges, as on a TV.
+* The automatic test now checks this too, at several window sizes.
 
 ---
 
