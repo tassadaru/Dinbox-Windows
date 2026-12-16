@@ -187,9 +187,13 @@ async function run() {
     if (Math.abs(l.x - 0.5) > 0.01 || Math.abs(l.w - 0.5) > 0.01) throw new Error('layer at ' + JSON.stringify(l));
   });
   await test('Stop', async function () {
+    var before = AndroidApp.getCurrentTime();
     AndroidApp.CallSub('VideoStop', true);
     await sleep(500);
     if (state().layer.shown || state().engine) throw new Error('still playing: ' + JSON.stringify(state()));
+    var after = AndroidApp.getCurrentTime();   // the portal reads where you were after stopping
+    if (!(before > 0) || Math.abs(after - before) > 1) throw new Error('position ' + before + ' s before the stop, ' + after + ' s after');
+    return 'position kept: ' + after + ' s';
   });
   await test('VLC chosen as the player', async function () {
     AndroidApp.setVideoPlayerModifier('vlc_default');

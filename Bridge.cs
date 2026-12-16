@@ -23,6 +23,7 @@ class Bridge {
  internal string Player;
  internal int Volume;
  internal bool PageReady;   // shim.js runs in the current page (never on a site's check page)
+ internal bool Playing;     // a stream plays (between "playing" and "idle")
 
  internal Bridge(MainForm form,CoreWebView2Environment env){
    this.form=form;
@@ -96,7 +97,7 @@ class Bridge {
        form.PageViewport((int)N(m,"w"),(int)N(m,"h"),iw);
        break;
      }
-     case "playing": Log("playing with "+S(m,"engine")+": "+Program.SafeUrl(S(m,"url"))); break;
+     case "playing": Playing=true; Log("playing with "+S(m,"engine")+": "+Program.SafeUrl(S(m,"url"))); break;
      case "failed": Log("couldn't play "+Program.SafeUrl(S(m,"url"))+": "+S(m,"reason")); break;
      case "selftest": form.SelfTestMessage(m); break;
      case "memory": if(form.Memory!=null)form.Memory.PlayerState(m); break;
@@ -105,7 +106,7 @@ class Bridge {
        if(double.TryParse(S(m,"fps"),NumberStyles.Float,CultureInfo.InvariantCulture,out fps)){Log("film frame rate "+fps.ToString("0.###",CultureInfo.InvariantCulture)+" fps ("+S(m,"engine")+")");form.FilmRate(fps);}
        break;
      }
-     case "idle": form.PlaybackIdle(); break;
+     case "idle": Playing=false; Log("playback stopped at "+S(m,"pos")+" s"); form.PlaybackIdle(); break;
    }
  }
 

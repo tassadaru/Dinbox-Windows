@@ -247,6 +247,7 @@
     url = url == null ? '' : String(url);
     if (!url) return;
     newStream();
+    lastPositionMs = 0;
     var my = { gen: ++gen, url: url, engine: null, list: [], started: false, buffering: true, recovered: false, timer: 0, dur: 0, pos: 0, posAt: 0, paused: false, tried: [] };
     cur = my;
     ensureLayer();
@@ -486,6 +487,7 @@
 
   function stopAll(report) {
     var my = cur;
+    if (my) lastPositionMs = positionMs();
     cur = null;
     if (my) {
       clearTimeout(my.timer);
@@ -495,7 +497,8 @@
     if (box) { showEl('none'); showLayer(false); }
     hideClose();
     if (report && my) log('stopped');
-    if (my) post({ t: 'idle' });   // nothing playing (Dinbox.exe may put the screen's refresh rate back)
+    D.positionAsked = false;
+    if (my) post({ t: 'idle', pos: Math.round(lastPositionMs / 1000) });   // nothing playing (Dinbox.exe may put the screen's refresh rate back)
   }
 
   function play() {
@@ -516,8 +519,9 @@
     if (cur.engine === 'vlc') { post({ t: 'vlc', a: 'seek', ms: Math.round(ms) }); cur.pos = ms; cur.posAt = Date.now(); }
     else try { video.currentTime = ms / 1000; } catch (e) { }
   }
+  var lastPositionMs = 0;   // after a stop: where the stream was, as the Android player keeps it
   function positionMs() {
-    if (!cur) return 0;
+    if (!cur) return lastPositionMs;
     if (cur.engine === 'vlc') return cur.pos + (cur.started && !cur.paused && cur.posAt ? Date.now() - cur.posAt : 0);
     return video && isFinite(video.currentTime) ? video.currentTime * 1000 : 0;
   }
@@ -724,7 +728,11 @@
   function str(a) { return a == null ? null : String(a); }
   var AndroidApp = {
     CallSub: function (name) { return callSub(name, Array.prototype.slice.call(arguments, 2, 6).map(str)); },
-    getCurrentTime: function () { return Math.floor(positionMs() / 1000); },
+    getCurrentTime: function () {
+      var sec = Math.floor(positionMs() / 1000);
+      if (!cur && !D.positionAsked) { D.positionAsked = true; log('getCurrentTime after stop: ' + sec + ' s'); }
+      return sec;
+    },
     getVideoPlayerModifiers: function () { return modifiers(); },
     setVideoPlayerModifier: function (s) {
       s = String(s);
@@ -748,10 +756,10 @@
     launchSberPayDialog: function () { },
     openExternalDeepLink: function (url) { post({ t: 'call', n: 'openwebbrowser', a: [str(url)] }); return true; },
     showAppsList: function () { },
-    statisticPayTv: function () { },
+    statisticPayTv: function () { log('statisticPayTv(' + arguments.length + ' values)'); },
     statisticPlayChannel: function (a, b) { log('statisticPlayChannel(' + a + ', ' + b + ')'); return 0; },
-    statisticSearchQuery: function () { },
-    statisticStopChannel: function () { }
+    statisticSearchQuery: function () { log('statisticSearchQuery'); },
+    statisticStopChannel: function () { log('statisticStopChannel(' + Array.prototype.slice.call(arguments).join(', ') + ')'); }
   };
   try { Object.defineProperty(window, 'AndroidApp', { value: AndroidApp, writable: false, configurable: false, enumerable: false }); }
   catch (e) { window.AndroidApp = AndroidApp; }
@@ -895,6 +903,14 @@
 
 
   // ------------------------------------------------------------------ start
+
+  // Dinbox is closing while something plays: leave the player the portal's own way first (Back).
+  D.leave = function () {
+    if (!cur) return false;
+    log('closing while playing: Back first, at ' + Math.round(positionMs() / 1000) + ' s');
+    appKey(4);
+    return true;
+  };
 
   D.state = function () {
     return { engine: cur && cur.engine, started: !!(cur && cur.started), url: cur && cur.url, relayed: !!(cur && cur.src && cur.src !== cur.url && cur.engine !== 'vlc'), tried: cur ? cur.tried.slice() : [], frames: D.frames || 0,

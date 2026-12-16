@@ -60,7 +60,8 @@ class MainForm : Form {
    DpiChanged+=delegate{LayoutPage();};
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
    if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
-   FormClosing+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
+   FormClosing+=OnClosing;
+   FormClosed+=delegate{DisplayRate.Restore();if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -127,6 +128,7 @@ class MainForm : Form {
      Core.ProcessFailed+=OnProcessFailed;
      Core.DocumentTitleChanged+=delegate{if(!selfTest)Text=Native.WindowTitle;};
      if(Program.Opt.Debug)Core.WebResourceResponseReceived+=OnResponse;
+     Core.WebResourceResponseReceived+=OnApiResponse;
      WatchMedia();
      if(selfTest&&portalUrl.StartsWith("https://selftest.dinbox/"))   // the self-test page, on an address of its own
        Core.SetVirtualHostNameToFolderMapping("selftest.dinbox",Path.Combine(Program.Opt.SelfTest,"site"),CoreWebView2HostResourceAccessKind.Allow);
@@ -375,6 +377,62 @@ class MainForm : Form {
  void RateForWindow(){
    if(WindowState==FormWindowState.Minimized||!Covering){if(DisplayRate.Changed)Task.Run(()=>DisplayRate.Restore());}
    else if(filmFps>0&&MatchRate)FilmRate(filmFps);
+ }
+
+ // Closing while a film plays: like Back on the box first, so the portal leaves the player its own way and
+ // saves where you were; Dinbox closes once playback has stopped and the portal had a moment to save (3 s at most).
+ bool leaving;
+ void OnClosing(object sender,FormClosingEventArgs e){
+   if(leaving||selfTest||Core==null||Bridge==null||!Bridge.Playing)return;
+   leaving=true;
+   e.Cancel=true;
+   Log("closing while playing: leaving the player first");
+   Exec("__dinbox&&__dinbox.leave()");
+   var wait=new Timer{Interval=200};
+   int waited=0,stoppedAt=-1;
+   wait.Tick+=delegate{
+     waited+=200;
+     if(stoppedAt<0&&!Bridge.Playing)stoppedAt=waited;
+     if((stoppedAt>=0&&waited-stoppedAt>=1200)||waited>=3000){wait.Dispose();Close();}
+   };
+   wait.Start();
+ }
+
+ // The portal's calls to its server (/api): the call's name and the result only, never addresses, values or
+ // answers, to see when it saves where you were in a film and why it might end a session.
+ readonly Dictionary<string,DateTime> apiLogged=new Dictionary<string,DateTime>();
+ async void OnApiResponse(object sender,CoreWebView2WebResourceResponseReceivedEventArgs e){
+   try{
+     Uri u;
+     if(!Uri.TryCreate(e.Request.Uri,UriKind.Absolute,out u)||!PortalHost(u.Host)||!u.AbsolutePath.StartsWith("/api"))return;
+     string name=u.AbsolutePath;
+     var q=System.Web.HttpUtility.ParseQueryString(u.Query);
+     foreach(var k in new[]{"method","action","cmd","func"})if(q[k]!=null)name+=" "+k+"="+q[k];
+     int status=e.Response.StatusCode;
+     string error="";
+     string type=e.Response.Headers.Contains("Content-Type")?e.Response.Headers.GetHeader("Content-Type"):"";
+     if(type.Contains("json")){
+       var stream=await e.Response.GetContentAsync();
+       string text=null;
+       if(stream!=null)using(var ms=new MemoryStream()){
+         await stream.CopyToAsync(ms);
+         if(ms.Length<262144)text=Encoding.UTF8.GetString(ms.ToArray());
+       }
+       if(text!=null){
+         var m=Regex.Match(text,"\"error\"\s*:\s*(\{[^}]*\}|\"[^\"]*\"|\d+|true)");
+         if(m.Success){
+           var msg=Regex.Match(m.Groups[1].Value,"\"(message|msg|text|description)\"\s*:\s*\"([^\"]{0,160})");
+           var code=Regex.Match(m.Groups[1].Value,"\"code\"\s*:\s*\"?(\w+)");
+           error=" error"+(code.Success?" "+code.Groups[1].Value:"")+(msg.Success?": "+msg.Groups[2].Value:(m.Groups[1].Value.StartsWith("\"")?": "+m.Groups[1].Value.Trim('"'):""));
+         }
+       }
+     }
+     string line=e.Request.Method+" "+name+" "+status+error;
+     DateTime last;
+     if(error.Length==0&&status<400&&apiLogged.TryGetValue(line,out last)&&(DateTime.Now-last).TotalSeconds<60)return;   // the same routine call: once a minute
+     apiLogged[line]=DateTime.Now;
+     Log("api: "+line);
+   }catch(Exception){}
  }
 
  void Folded(bool minimized){

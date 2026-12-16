@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.8-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.9-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.8-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.9-beta / included in 0.2.9-beta |
 | 0.2.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.8-beta / included in 0.2.8-beta |
 | 0.2.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.7-beta / included in 0.2.7-beta |
 | 0.2.5-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.6-beta / included in 0.2.6-beta |
@@ -30,6 +31,28 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.9-beta
+
+**Română**
+
+* **Filmele reiau de unde ai rămas.** După oprirea unui film, Dinbox îi spunea portalului poziția 0, așa că
+  portalul nu avea ce salva; acum păstrează poziția, ca playerul Android. Dacă închizi Dinbox în timpul
+  unui film, Dinbox iese întâi din film ca la **Înapoi**, ca portalul să salveze unde ai rămas, apoi se
+  închide (cel mult 3 secunde).
+* `dinbox.log` notează numele apelurilor portalului către serverul lui și rezultatul (fără adrese, coduri
+  sau valori), ca să se vadă când salvează poziția și de ce ar încheia o sesiune.
+
+**English**
+
+* **Films resume where you left off.** After a film stopped, Dinbox told the portal the position was 0, so
+  the portal had nothing to save; it now keeps the position, like the Android player. If you close Dinbox
+  during a film, Dinbox first leaves the film as with **Back**, so the portal saves where you were, then
+  closes (3 seconds at most).
+* `dinbox.log` records the names of the portal's calls to its server and their result (no addresses, codes
+  or values), to see when it saves the position and why it might end a session.
 
 ---
 
