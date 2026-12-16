@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -329,6 +330,36 @@ class MainForm : Form {
            using(o)Log("gpu: "+o["Name"]+", driver "+o["DriverVersion"]+(o["CurrentRefreshRate"]!=null?", screen "+o["CurrentHorizontalResolution"]+"x"+o["CurrentVerticalResolution"]+" at "+o["CurrentRefreshRate"]+" Hz":""));
      }catch(Exception e){Log("gpu info: "+e.Message);}
    });
+   LogScreenModes();
+ }
+
+ // The refresh rates this screen offers at its current resolution: films (24/25 fps) play evenly only when
+ // the rate is a multiple of theirs (48, 72, 120, 144 Hz for 24; 50, 100 Hz for 25).
+ [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+ struct DevMode {
+   [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string dmDeviceName;
+   public short dmSpecVersion,dmDriverVersion,dmSize,dmDriverExtra;
+   public int dmFields,dmPositionX,dmPositionY,dmDisplayOrientation,dmDisplayFixedOutput;
+   public short dmColor,dmDuplex,dmYResolution,dmTTOption,dmCollate;
+   [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string dmFormName;
+   public short dmLogPixels;
+   public int dmBitsPerPel,dmPelsWidth,dmPelsHeight,dmDisplayFlags,dmDisplayFrequency,dmICMMethod,dmICMIntent,dmMediaType,dmDitherType,dmReserved1,dmReserved2,dmPanningWidth,dmPanningHeight;
+ }
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string device,int mode,ref DevMode devMode);
+
+ void LogScreenModes(){
+   try{
+     string device=Screen.FromControl(this).DeviceName;
+     var now=new DevMode{dmSize=(short)Marshal.SizeOf(typeof(DevMode))};
+     if(!EnumDisplaySettings(device,-1,ref now))return;
+     var rates=new SortedSet<int>();
+     for(int i=0;;i++){
+       var m=new DevMode{dmSize=(short)Marshal.SizeOf(typeof(DevMode))};
+       if(!EnumDisplaySettings(device,i,ref m))break;
+       if(m.dmPelsWidth==now.dmPelsWidth&&m.dmPelsHeight==now.dmPelsHeight&&m.dmDisplayFrequency>1)rates.Add(m.dmDisplayFrequency);
+     }
+     Log("screen "+device+": "+now.dmPelsWidth+"x"+now.dmPelsHeight+" at "+now.dmDisplayFrequency+" Hz; offers "+string.Join(", ",rates)+" Hz");
+   }catch(Exception e){Log("screen modes: "+e.Message);}
  }
 
  void Folded(bool minimized){

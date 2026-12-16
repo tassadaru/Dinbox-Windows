@@ -37,15 +37,15 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 
 * **VLC decodează pe placa video** (Direct3D 11 sau DXVA2) când se poate. Playerul browserului o face
   deja de la sine.
-* `dinbox.log` notează placa video și ce are voie browserul să facă pe ea (decodare video, compunerea
-  imaginii) și ce decodor a ales VLC, ca să vedem de unde vin sacadările.
+* `dinbox.log` notează placa video, frecvențele pe care le oferă ecranul și ce decodor a ales VLC, ca să
+  vedem de unde vin sacadările.
 
 **English**
 
 * **VLC decodes on the graphics card** (Direct3D 11 or DXVA2) when it can. The browser player already does
   so by itself.
-* `dinbox.log` records the graphics card and what the browser may do with it (video decoding, compositing),
-  and which decoder VLC picked, to see where stutter comes from.
+* `dinbox.log` records the graphics card, the refresh rates the screen offers and which decoder VLC
+  picked, to see where stutter comes from.
 
 ---
 
