@@ -682,7 +682,7 @@ class MainForm : Form {
      Log("video quality: "+(highest?"the best for the connection":"always the highest"));
      if(Bridge!=null)Bridge.SendPrefs();
    }));
-   bool stats=Program.Setting("stats")!="0";   // TEMP build: on unless turned off
+   bool stats=Program.Setting("stats")=="1";
    menu.Items.Add(item("Stats on screen (quality, bitrate, speed, buffer)",stats,()=>{
      Program.Save("stats",stats?"0":"1");
      Log("stats on screen: "+(stats?"off":"on"));
