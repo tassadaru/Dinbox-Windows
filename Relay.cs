@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+// A small HTTP relay on 127.0.0.1 for the browser player. The provider's video servers don't send the headers
+// a browser needs before a page may read video from another site (CORS); the Android app never needed them.
+// hls.js and mpegts.js fetch through this relay instead, which adds them. HLS playlists are rewritten so that
+// every address in them goes through the relay too. Only Dinbox's page knows the relay's random key.
+sealed class Relay : IDisposable {
+ readonly TcpListener listener;
+ readonly string key,userAgent;
+ internal readonly string Base;   // http://127.0.0.1:<port>/<key>/
+ volatile bool stopped;
+ readonly HashSet<string> logged=new HashSet<string>();
+
+ static void Log(string s){Program.Log(s);}
+
+ internal Relay(string userAgent){
+   this.userAgent=userAgent;
+   var b=new byte[12];
+   using(var r=RandomNumberGenerator.Create())r.GetBytes(b);
+   key=B64(b);
+   ServicePointManager.DefaultConnectionLimit=Math.Max(ServicePointManager.DefaultConnectionLimit,64);
+   ServicePointManager.Expect100Continue=false;
+   int workers,io;
+   ThreadPool.GetMinThreads(out workers,out io);
+   ThreadPool.SetMinThreads(Math.Max(workers,32),Math.Max(io,32));
+   listener=new TcpListener(IPAddress.Loopback,0);
+   listener.Start(64);
+   Base="http://127.0.0.1:"+((IPEndPoint)listener.LocalEndpoint).Port+"/"+key+"/";
+   var loop=Task.Run(()=>Accept());
+   Log("stream relay on 127.0.0.1:"+((IPEndPoint)listener.LocalEndpoint).Port);
+ }
+
+ internal static string B64(byte[] b){return Convert.ToBase64String(b).TrimEnd('=').Replace('+','-').Replace('/','_');}
+ static byte[] FromB64(string s){
+   s=s.Replace('-','+').Replace('_','/');
+   return Convert.FromBase64String(s+new string('=',(4-s.Length%4)%4));
+ }
+
+ // The relay's address for a stream address; the name at the end is only there to make logs readable.
+ internal string Address(string url){
+   string name=Regex.Replace(url.Split('#')[0].Split('?')[0],@".*/","");
+   name=Regex.Replace(name,@"[^A-Za-z0-9._-]","");
+   if(name.Length>40)name=name.Substring(name.Length-40);
+   return Base+B64(Encoding.UTF8.GetBytes(url))+"/"+(name.Length>0?name:"stream");
+ }
+
+ async Task Accept(){
+   while(!stopped){
+     TcpClient client;
+     try{client=await listener.AcceptTcpClientAsync();}
+     catch(Exception){if(stopped)return;continue;}
+     var work=Task.Run(()=>Serve(client));
+   }
+ }
+
+ void Serve(TcpClient client){
+   using(client){
+     try{
+       client.NoDelay=true;
+       var net=client.GetStream();
+       net.ReadTimeout=15000;
+       string method,target;
+       Dictionary<string,string> headers;
+       if(!ReadRequest(net,out method,out target,out headers))return;
+       if(method=="OPTIONS"){Head(net,204,"No Content",null,0,null);return;}
+       if(method!="GET"&&method!="HEAD"){Simple(net,405,"Method Not Allowed");return;}
+       string prefix="/"+key+"/";
+       if(!target.StartsWith(prefix)){Simple(net,404,"Not Found");return;}
+       string rest=target.Substring(prefix.Length);
+       int end=rest.IndexOfAny(new[]{'/','?'});
+       string url;
+       try{url=Encoding.UTF8.GetString(FromB64(end>=0?rest.Substring(0,end):rest));}
+       catch(Exception){Simple(net,400,"Bad Request");return;}
+       if(!url.StartsWith("http://",StringComparison.OrdinalIgnoreCase)&&!url.StartsWith("https://",StringComparison.OrdinalIgnoreCase)){Simple(net,400,"Bad Request");return;}
+       Fetch(net,method,url,headers);
+     }catch(IOException){}         // the player went away
+     catch(ObjectDisposedException){}
+     catch(Exception e){Log("relay: "+e.Message);}
+   }
+ }
+
+ static bool ReadRequest(Stream s,out string method,out string target,out Dictionary<string,string> headers){
+   method=target=null;
+   headers=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+   var buf=new List<byte>(1024);
+   while(buf.Count<32768){
+     int b=s.ReadByte();
+     if(b<0)return false;
+     buf.Add((byte)b);
+     int n=buf.Count;
+     if(n>=4&&buf[n-4]=='\r'&&buf[n-3]=='\n'&&buf[n-2]=='\r'&&buf[n-1]=='\n')break;
+   }
+   var lines=Encoding.ASCII.GetString(buf.ToArray()).Split(new[]{"\r\n"},StringSplitOptions.None);
+   var first=lines[0].Split(' ');
+   if(first.Length<2)return false;
+   method=first[0].ToUpperInvariant();
+   target=first[1];
+   for(int i=1;i<lines.Length;i++){
+     int c=lines[i].IndexOf(':');
+     if(c>0)headers[lines[i].Substring(0,c).Trim()]=lines[i].Substring(c+1).Trim();
+   }
+   return true;
+ }
+
+ static void Head(Stream s,int status,string reason,string type,long length,List<string> extra){
+   var sb=new StringBuilder();
+   sb.Append("HTTP/1.1 ").Append(status).Append(' ').Append(string.IsNullOrEmpty(reason)?"OK":reason).Append("\r\n");
+   sb.Append("Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, HEAD, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\n");
+   sb.Append("Access-Control-Expose-Headers: *\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n");
+   sb.Append("Cache-Control: no-store\r\nConnection: close\r\n");
+   if(type!=null)sb.Append("Content-Type: ").Append(type).Append("\r\n");
+   if(length>=0)sb.Append("Content-Length: ").Append(length).Append("\r\n");
+   if(extra!=null)foreach(var h in extra)sb.Append(h).Append("\r\n");
+   sb.Append("\r\n");
+   var b=Encoding.ASCII.GetBytes(sb.ToString());
+   s.Write(b,0,b.Length);
+ }
+ static void Simple(Stream s,int status,string reason){
+   var body=Encoding.ASCII.GetBytes(reason);
+   Head(s,status,reason,"text/plain",body.Length,null);
+   s.Write(body,0,body.Length);
+ }
+
+ void Fetch(Stream client,string method,string url,Dictionary<string,string> inHeaders){
+   HttpWebResponse resp=null;
+   try{
+     var req=(HttpWebRequest)WebRequest.Create(url);
+     req.Method=method;
+     req.UserAgent=userAgent;
+     req.AllowAutoRedirect=true;
+     req.MaximumAutomaticRedirections=10;
+     req.Timeout=20000;
+     req.ReadWriteTimeout=30000;
+     req.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
+     string range;
+     if(inHeaders.TryGetValue("Range",out range)){
+       var m=Regex.Match(range,@"^bytes=(\d+)-(\d*)$");
+       if(m.Success){
+         if(m.Groups[2].Value.Length>0)req.AddRange(long.Parse(m.Groups[1].Value),long.Parse(m.Groups[2].Value));
+         else req.AddRange(long.Parse(m.Groups[1].Value));
+       }
+     }
+     try{resp=(HttpWebResponse)req.GetResponse();}
+     catch(WebException e){
+       resp=e.Response as HttpWebResponse;
+       if(resp==null){Log("relay: "+Short(url)+": "+e.Message);Simple(client,502,"Bad Gateway");return;}
+     }
+     int status=(int)resp.StatusCode;
+     string type=resp.ContentType;
+     bool playlist=status==200&&method=="GET"&&((type??"").IndexOf("mpegurl",StringComparison.OrdinalIgnoreCase)>=0||Regex.IsMatch(resp.ResponseUri.AbsolutePath,@"\.m3u8?$",RegexOptions.IgnoreCase));
+     if(playlist){
+       string text;
+       using(var s=resp.GetResponseStream())
+       using(var r=new StreamReader(s,Encoding.UTF8))
+         text=r.ReadToEnd();
+       if(text.TrimStart('﻿',' ','\r','\n','\t').StartsWith("#EXTM3U"))text=Rewrite(text,resp.ResponseUri);
+       lock(logged)if(logged.Add(Short(resp.ResponseUri.AbsoluteUri)))Log("relay: playlist "+Short(resp.ResponseUri.AbsoluteUri));
+       var body=Encoding.UTF8.GetBytes(text);
+       Head(client,status,resp.StatusDescription,"application/vnd.apple.mpegurl",body.Length,null);
+       client.Write(body,0,body.Length);
+       return;
+     }
+     if(status>=400)Log("relay: "+Short(url)+": HTTP "+status);
+     var extra=new List<string>();
+     foreach(var h in new[]{"Content-Range","Accept-Ranges"}){
+       string v=resp.Headers[h];
+       if(!string.IsNullOrEmpty(v))extra.Add(h+": "+v);
+     }
+     long length=string.IsNullOrEmpty(resp.ContentEncoding)?resp.ContentLength:-1;   // unknown length (live): until the end
+     Head(client,status,resp.StatusDescription,type,length,extra);
+     if(method=="HEAD")return;
+     using(var s=resp.GetResponseStream()){
+       var buf=new byte[65536];
+       int n;
+       while(!stopped&&(n=s.Read(buf,0,buf.Length))>0)client.Write(buf,0,n);
+     }
+   }finally{if(resp!=null)resp.Close();}
+ }
+
+ // Address for logs: no query (it can hold the stream's access token).
+ static string Short(string url){int q=url.IndexOf('?');return q>=0?url.Substring(0,q):url;}
+
+ // Every address in an HLS playlist (lines and URI="..." attributes) goes through the relay.
+ string Rewrite(string text,Uri baseUri){
+   var sb=new StringBuilder(text.Length+1024);
+   foreach(var raw in text.Split('\n')){
+     string line=raw.TrimEnd('\r'),t=line.Trim();
+     if(t.Length==0){sb.Append('\n');continue;}
+     if(t[0]=='#')sb.Append(Regex.Replace(line,"URI=\"([^\"]*)\"",m=>"URI=\""+Resolve(baseUri,m.Groups[1].Value)+"\"",RegexOptions.IgnoreCase));
+     else sb.Append(Resolve(baseUri,t));
+     sb.Append('\n');
+   }
+   return sb.ToString();
+ }
+
+ string Resolve(Uri baseUri,string reference){
+   string abs;
+   if(Regex.IsMatch(reference,"^https?://",RegexOptions.IgnoreCase))abs=reference;   // kept as written (signed addresses)
+   else{
+     Uri u;
+     if(!Uri.TryCreate(baseUri,reference,out u))return reference;
+     abs=u.AbsoluteUri;
+   }
+   if(!abs.StartsWith("http://",StringComparison.OrdinalIgnoreCase)&&!abs.StartsWith("https://",StringComparison.OrdinalIgnoreCase))return reference;   // data:, skd:...
+   return Address(abs);
+ }
+
+ public void Dispose(){
+   stopped=true;
+   try{listener.Stop();}catch(Exception){}
+ }
+}

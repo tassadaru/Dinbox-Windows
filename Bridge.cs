@@ -59,7 +59,7 @@ class Bridge {
  void Reply(string id,string value){Post(new Dictionary<string,object>{{"t","cb"},{"id",id},{"v",value??""}});}
 
  internal void SendPrefs(){
-   Post(new Dictionary<string,object>{{"t","prefs"},{"player",Player},{"volume",Volume},{"fullscreen",form.IsFullscreen},{"debug",Program.Opt.Debug}});
+   Post(new Dictionary<string,object>{{"t","prefs"},{"player",Player},{"volume",Volume},{"fullscreen",form.IsFullscreen},{"debug",Program.Opt.Debug},{"relay",form.Relay!=null?form.Relay.Base:null}});
  }
 
  internal void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs e){

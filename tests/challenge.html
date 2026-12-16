@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- Sent with HTTP 403 by tests/serve.py, like a site's "Verify you are human" page. Dinbox must leave it
+     exactly as the browser shows it: no AndroidApp, no Dinbox script, the browser's own user agent. -->
+<html><head><meta charset="utf-8"><title>Just a moment...</title></head>
+<body style="background:#fff;font:24px sans-serif">Checking your browser (self-test)
+<script>
+setTimeout(function () {
+  var r = { AndroidApp: typeof window.AndroidApp, dinbox: typeof window.__dinbox, deviceHook: !!Object.getOwnPropertyDescriptor(window, 'Device'),
+            userAgentChanged: !!Object.getOwnPropertyDescriptor(navigator, 'userAgent'), userAgent: navigator.userAgent };
+  var ok = r.AndroidApp === 'undefined' && r.dinbox === 'undefined' && !r.deviceHook && !r.userAgentChanged && !/android/i.test(r.userAgent);
+  chrome.webview.postMessage({ t: 'selftest', a: 'challenge', ok: ok, detail: JSON.stringify(r) });
+}, 800);
+</script></body></html>

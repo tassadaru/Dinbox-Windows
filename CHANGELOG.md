@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.0-beta | 15 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.0-beta | 15 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | verificarea portalului se reîncărca la nesfârșit; folosește 0.2.1-beta / the portal's check kept reloading; use 0.2.1-beta |
 | 0.1.7-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | înlocuită de 0.2.0-beta / superseded by 0.2.0-beta |
 | 0.1.6-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.7-beta / internal test, included in 0.1.7-beta |
 | 0.1.5-beta | 15 Dec 2026 | 2.6.1-fix12 | 3.0.24 | test intern, inclusă în 0.1.6-beta / internal test, included in 0.1.6-beta |
@@ -22,6 +23,36 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.1-beta
+
+**Română**
+
+* **Repară verificarea portalului („Verify you are human”) care se reîncărca la nesfârșit**, înainte să
+  poți bifa. Dinbox se prezenta site-ului ca un telefon Android, iar restul browserului spunea Windows;
+  protecția site-ului nu avea încredere în această combinație. Acum:
+  * browserul își păstrează identitatea lui adevărată (Microsoft Edge pe Windows); portalul află că e
+    „TV box-ul Android” direct de la Dinbox, fără să schimbe identitatea browserului;
+  * pe paginile de verificare Dinbox nu mai adaugă nimic: le vezi exact ca într-un browser obișnuit;
+  * verificările de securitate ale browserului sunt din nou pornite. Canalele ajung la playerul browserului
+    printr-un mic releu local din Dinbox (doar pe acest PC), care adaugă ce le trebuie browserelor.
+* Testul automat verifică acum și aceste lucruri: o pagină de verificare (HTTP 403) rămâne neatinsă,
+  serverele primesc identitatea adevărată a browserului, iar canalele de pe alt server merg prin releu.
+
+**English**
+
+* **Fixes the portal's check ("Verify you are human") reloading over and over** before you could tick it.
+  Dinbox presented itself to the site as an Android phone while the rest of the browser said Windows, and
+  the site's protection didn't trust that mix. Now:
+  * the browser keeps its real identity (Microsoft Edge on Windows); the portal learns it's on the "Android
+    TV box" from Dinbox directly, without changing the browser's identity;
+  * Dinbox adds nothing to check pages: you see them exactly as in a normal browser;
+  * the browser's security checks are on again. Channels reach the browser player through a small local relay
+    inside Dinbox (on this PC only), which adds what browsers need.
+* The automatic test now also checks these: a check page (HTTP 403) is left alone, servers get the browser's
+  real identity, and channels from another server go through the relay.
 
 ---
 

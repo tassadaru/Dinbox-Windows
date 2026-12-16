@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <!-- Dinbox.exe self-test: this page plays the portal's part. It calls AndroidApp the way the Dinbox portal does,
      listens for the same callbacks, and reports to Dinbox.exe, which saves screenshots and report.json.
-     Run by tests/selftest.ps1:  Dinbox.exe --selftest http://127.0.0.1:8765/selftest.html <folder> -->
+     Run by tests/selftest.ps1:
+       Dinbox.exe --selftest "https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/" <folder>
+     The videos come from another server without cross-site headers, like the provider's (tests/serve.py). -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -17,7 +19,8 @@
 <div id="ui"><h1>Dinbox self-test</h1><div id="step">starting</div><div id="log"></div></div>
 <script>
 'use strict';
-var media = location.href.replace(/[^/]*$/, '') + 'media/';
+var media = new URLSearchParams(location.search).get('media') || location.href.replace(/[^/?]*(\?.*)?$/, '') + 'media/';
+var mediaOrigin = new URL(media).origin, crossSite = mediaOrigin !== location.origin;
 var results = [], events = [], callbacks = {}, keys = [], nextId = 1;
 function note(s) { var l = document.getElementById('log'); l.textContent = (s + '\n' + l.textContent).slice(0, 3000); }
 function step(s) { document.getElementById('step').textContent = s; note('> ' + s); }
@@ -29,7 +32,7 @@ window.onAppCallback = function (id, value) { var f = callbacks[id]; delete call
 ['onVideoStart', 'onVideoBufferingBegin', 'onVideoBufferingEnd', 'onVideoComplete', 'onVideoError', 'onAudioTrackList', 'onSubtitlesTrackList', 'onLongKeyEnter']
   .forEach(function (n) { window[n] = function () { events.push({ n: n, a: Array.prototype.slice.call(arguments), at: Date.now() }); note(n + '(' + Array.prototype.slice.call(arguments).join(', ').slice(0, 80) + ')'); }; });
 window.onAppKeyEvent = function (code) { keys.push(code); };
-window.Device = { onFoldApp: function () { events.push({ n: 'fold' }); }, onUnfoldApp: function () { events.push({ n: 'unfold' }); } };
+var Device = { onFoldApp: function () { events.push({ n: 'fold' }); }, onUnfoldApp: function () { events.push({ n: 'unfold' }); } };   // like the portal's engine
 
 function ask(cmd) {   // CallSub with a callback id, answered by onAppCallback
   var args = Array.prototype.slice.call(arguments, 1);
@@ -103,15 +106,23 @@ async function play(name, url, engine, opts) {
   var level = pictureLevel();
   await shot(name);
   if (level >= 0 && level < 8) throw new Error('the picture is black (level ' + level + ')');
+  if (crossSite && (s.engine === 'hls' || s.engine === 'mpegts') && !s.relayed) throw new Error('played from another site without the relay?');
   var c2 = document.querySelector('#dinbox-video-layer canvas');
-  return s.engine + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames, buffer ' + c2.width + 'x' + c2.height + ' shown at ' + Math.round(c2.getBoundingClientRect().width) + 'x' + Math.round(c2.getBoundingClientRect().height) : '');
+  return s.engine + (s.relayed ? ' through the relay' : '') + ', start after ' + (since(t0, 'onVideoStart')[0].at - t0) + ' ms, picture level ' + level + (s.engine === 'vlc' ? ', ' + state().frames + ' frames, buffer ' + c2.width + 'x' + c2.height + ' shown at ' + Math.round(c2.getBoundingClientRect().width) + 'x' + Math.round(c2.getBoundingClientRect().height) : '');
 }
 
 async function run() {
   await test('AndroidApp is there', async function () {
     if (typeof AndroidApp !== 'object' || typeof AndroidApp.CallSub !== 'function') throw new Error('no AndroidApp.CallSub');
-    if (!/android/i.test(navigator.userAgent)) throw new Error('user agent without Android: ' + navigator.userAgent);
-    return navigator.userAgent;
+    if (Device.deviceKind !== 'android_stb') throw new Error('Device.deviceKind is ' + Device.deviceKind);
+    return 'Device.deviceKind ' + Device.deviceKind;
+  });
+  await test("The browser keeps its own identity", async function () {
+    if (Object.getOwnPropertyDescriptor(navigator, 'userAgent') || /android/i.test(navigator.userAgent)) throw new Error('page sees ' + navigator.userAgent);
+    if (!crossSite) return navigator.userAgent;
+    var sent = await (await fetch(mediaOrigin + '/ua')).text();
+    if (/android/i.test(sent)) throw new Error('servers get ' + sent);
+    return sent;
   });
   await test('DeviceInfo', async function () {
     var info = JSON.parse(await ask('DeviceInfo'));
@@ -165,7 +176,7 @@ async function run() {
   var ok = results.every(function (r) { return r.ok; });
   step(ok ? 'all passed' : 'FAILED');
   await shot('end');
-  host({ a: 'done', ok: ok, report: { ok: ok, results: results, events: events.slice(-60), userAgent: navigator.userAgent } });
+  host({ a: 'done', ok: ok, challenge: crossSite ? mediaOrigin + '/challenge.html' : null, report: { ok: ok, results: results, events: events.slice(-60), userAgent: navigator.userAgent } });
 }
 window.addEventListener('load', function () { setTimeout(run, 500); });
 </script>

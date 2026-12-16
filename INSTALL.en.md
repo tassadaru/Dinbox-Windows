@@ -131,6 +131,7 @@ Look for the message or problem you see. Messages are quoted exactly as Dinbox s
 | The **"Dinbox nu se poate conecta / Dinbox can't connect to the portal"** page | Check the internet connection. Dinbox retries every 15 seconds by itself; you can also press **Reîncearcă / Retry**. |
 | A black screen, or the portal is stuck | Press **Ctrl+R** (reload). If that doesn't help: **Alt+F4** and start Dinbox again. |
 | A page asks you to confirm you're **human** | Tick the box; it's the portal website's protection. |
+| The check page ("Verify you are human") reloads by itself before you can tick it | Use **Dinbox 0.2.1-beta** or newer (0.2.0 had this problem). If it still happens: close Dinbox, delete the `%LOCALAPPDATA%\DinboxWindows\WebView2` folder and start again. |
 | The portal asks you to sign in every time | An antivirus or cleaning program deletes `%LOCALAPPDATA%\DinboxWindows\WebView2`. Add the folder to its exceptions. |
 | The portal says you have too many devices | To the portal, the PC is a **new device** (model *Windows PC*). Remove an old device from your Dinbox account or ask the provider. The device code is in **F12 → About**. |
 | Keys don't respond | Click once inside the Dinbox window (the window has to be active). |
@@ -159,7 +160,7 @@ Open an issue at
 
 1. The **`dinbox.log`** file (and `dinbox.old.log`, if there is one): **F12 → Open the log folder**, or
    **Windows + R**, type `%LOCALAPPDATA%\DinboxWindows`, press **Enter** and attach them from there.
-2. The Dinbox for Windows version (**F12 → About**, for example *0.2.0-beta*) and the Windows version
+2. The Dinbox for Windows version (**F12 → About**, for example *0.2.1-beta*) and the Windows version
    (*Settings → System → About*).
 3. What you did, which channel, and what message you saw (a screenshot helps: **Windows + Shift + S**).
 

@@ -18,7 +18,8 @@ class MainForm : Form {
  internal int ExitCode;
  internal CoreWebView2 Core;
  internal Bridge Bridge;
- internal string UserAgent;
+ internal string UserAgent;   // Android-style, for the stream servers (VLC and the relay); the portal page keeps the browser's own
+ internal Relay Relay;
  readonly WebView2 web=new WebView2{Dock=DockStyle.Fill};
  readonly Label status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.Gainsboro,BackColor=Color.Black,Font=new Font("Segoe UI",14),Text="Dinbox"};
  readonly string portalUrl;
@@ -49,7 +50,7 @@ class MainForm : Form {
    Load+=async delegate{await Init();};
    Shown+=delegate{if(!Program.Opt.Windowed&&Program.Setting("fullscreen")!="0")SetFullscreen(true);};
    Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);};
-   FormClosing+=delegate{if(Bridge!=null)Bridge.Shutdown();};
+   FormClosing+=delegate{if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -75,10 +76,10 @@ class MainForm : Form {
  }
 
  static string BrowserArguments(){
-   // Streams come from the provider's servers, which don't send the headers browsers want for cross-site
-   // video (the Android app doesn't need them): the portal window doesn't apply those checks, like the app.
-   // Only the portal's own domain can open in this window (see OnNavigationStarting).
-   return "--disable-web-security --autoplay-policy=no-user-gesture-required --disable-features=msSmartScreenProtection,LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,HardwareMediaKeyHandling --enable-features=PlatformHEVCDecoderSupport";
+   // A normal Edge WebView2 with the browser's security checks on: the portal's site protection
+   // ("Verify you are human") must see an ordinary browser. Streams reach the browser player through
+   // the relay (Relay.cs). Media keys reach the page as keys; the page may call the local relay.
+   return "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,LocalNetworkAccessChecks";
  }
 
  async Task Init(){
@@ -91,10 +92,9 @@ class MainForm : Form {
      Bridge=new Bridge(this,env);
      string chrome=Regex.Match(env.BrowserVersionString??"","^\\d+").Value;
      if(chrome.Length==0)chrome="130";
-     // The portal recognises the Android box by "Android" in the user agent (its android_stb device).
      UserAgent=Program.Setting("useragent")??("Mozilla/5.0 (Linux; Android 11; DinboxWindows Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/"+chrome+".0.0.0 Safari/537.36");
+     try{Relay=new Relay(UserAgent);}catch(Exception e){Log("stream relay didn't start: "+e.Message);}
      var s=Core.Settings;
-     s.UserAgent=UserAgent;
      s.AreDevToolsEnabled=Program.Opt.Debug;
      s.AreDefaultContextMenusEnabled=Program.Opt.Debug;
      s.AreBrowserAcceleratorKeysEnabled=false;
@@ -115,7 +115,9 @@ class MainForm : Form {
      Core.ProcessFailed+=OnProcessFailed;
      Core.DocumentTitleChanged+=delegate{if(!selfTest)Text=Native.WindowTitle;};
      if(Program.Opt.Debug)Core.WebResourceResponseReceived+=OnResponse;
-     Log("portal "+portalUrl+", user agent "+UserAgent+", player "+Bridge.Player);
+     if(selfTest&&portalUrl.StartsWith("https://selftest.dinbox/"))   // the self-test page, on an address of its own
+       Core.SetVirtualHostNameToFolderMapping("selftest.dinbox",Path.Combine(Program.Opt.SelfTest,"site"),CoreWebView2HostResourceAccessKind.Allow);
+     Log("portal "+portalUrl+", browser "+s.UserAgent+", player "+Bridge.Player);
      status.Text="Opening Dinbox…";
      Core.Navigate(portalUrl);
      if(selfTest)StartSelfTestTimer();
@@ -132,9 +134,12 @@ class MainForm : Form {
    }
  }
 
- // hls.js and mpegts.js, kept out of the portal's own globals, then shim.js (the Android side).
+ // hls.js and mpegts.js, kept out of the portal's own globals, then shim.js (the Android side). None of it runs
+ // on a page the server sent with an error status: that's how a site's check page ("Verify you are human",
+ // HTTP 403) arrives, and it must see the browser exactly as it is.
  static string PageScripts(){
    var sb=new StringBuilder();
+   sb.Append("(function(){if(window.top!==window)return;try{var n=performance.getEntriesByType('navigation')[0];if(n&&n.responseStatus>=400)return;}catch(e){}if(/^\\/cdn-cgi\\//.test(location.pathname))return;\n");
    foreach(var lib in new[]{new[]{"hls","Hls"},new[]{"mpegts","mpegts"}}){
      if(!Embedded.Has(lib[0]))continue;
      string code=Regex.Replace(Embedded.Text(lib[0]),@"//# sourceMappingURL=\S*","");
@@ -144,6 +149,7 @@ class MainForm : Form {
      sb.Append("\n;var L=window.__dinboxLibs=window.__dinboxLibs||{};L."+g+"=window."+g+";if(had)window."+g+"=old;else try{delete window."+g+";}catch(e){window."+g+"=undefined;}}).call(window);\n");
    }
    sb.Append(Embedded.Text("shim"));
+   sb.Append("\n})();\n");
    return sb.ToString();
  }
 
@@ -308,6 +314,27 @@ class MainForm : Form {
  }
 
  // ---- --selftest: tests\selftest.html drives the page; screenshots and the report go to the given folder.
+ object selfTestReport;
+ bool selfTestOk;
+
+ void FinishSelfTest(string name,bool ok,string detail){
+   var report=selfTestReport as IDictionary<string,object>;
+   selfTestReport=null;
+   if(report==null)report=new Dictionary<string,object>();
+   if(name!=null){
+     var results=new ArrayList();   // (the page's list may be a fixed-size array)
+     var old=report.ContainsKey("results")?report["results"] as IEnumerable:null;
+     if(old!=null)foreach(var r in old)results.Add(r);
+     results.Add(new Dictionary<string,object>{{"name",name},{"ok",ok},{"detail",detail??""}});
+     report["results"]=results;
+     selfTestOk=selfTestOk&&ok;
+   }
+   report["ok"]=selfTestOk;
+   File.WriteAllText(Path.Combine(Program.Opt.SelfTest,"report.json"),new JavaScriptSerializer().Serialize(report),Encoding.UTF8);
+   ExitCode=selfTestOk?0:1;
+   Log("self-test finished: "+(selfTestOk?"passed":"failed")+(name!=null?" ("+name+": "+(ok?"ok":"failed")+" "+detail+")":""));
+   Close();
+ }
  void StartSelfTestTimer(){
    var t=new Timer{Interval=240000};
    t.Tick+=delegate{
@@ -334,13 +361,24 @@ class MainForm : Form {
      }catch(Exception e){Log("self-test screenshot "+name+": "+e.Message);}
      Bridge.Post(new Dictionary<string,object>{{"t","selftest-shot"},{"name",name}});
    }else if((a as string)=="done"){
-     object ok,report;
+     object ok,report,challenge;
      m.TryGetValue("ok",out ok);
      m.TryGetValue("report",out report);
-     File.WriteAllText(Path.Combine(dir,"report.json"),new JavaScriptSerializer().Serialize(report),Encoding.UTF8);
-     ExitCode=ok is bool&&(bool)ok?0:1;
-     Log("self-test finished: "+(ExitCode==0?"passed":"failed"));
-     Close();
+     m.TryGetValue("challenge",out challenge);
+     selfTestReport=report;
+     selfTestOk=ok is bool&&(bool)ok;
+     if(challenge is string){   // last: a page sent with HTTP 403 must be left alone
+       Log("self-test: opening the check page "+challenge);
+       var t=new Timer{Interval=20000};
+       t.Tick+=delegate{t.Dispose();if(selfTestReport!=null)FinishSelfTest("A server's check page is left alone",false,"no answer from the check page");};
+       t.Start();
+       Core.Navigate((string)challenge);
+     }else FinishSelfTest(null,true,null);
+   }else if((a as string)=="challenge"){
+     object ok,detail;
+     m.TryGetValue("ok",out ok);
+     m.TryGetValue("detail",out detail);
+     FinishSelfTest("A server's check page is left alone",ok is bool&&(bool)ok,Convert.ToString(detail));
    }else if((a as string)=="fullscreen"){
      SetFullscreen(m.ContainsKey("on")&&m["on"] is bool&&(bool)m["on"]);
    }

@@ -136,6 +136,7 @@ cu traducerea alături.
 | Pagina **„Dinbox nu se poate conecta / Dinbox can't connect to the portal”** | Verifică internetul. Dinbox reîncearcă singur la 15 secunde; poți apăsa și **Reîncearcă / Retry**. |
 | Ecran negru sau portalul s-a blocat | Apasă **Ctrl+R** (reîncarcă). Dacă nu ajută: **Alt+F4** și pornește Dinbox din nou. |
 | O pagină cere să confirmi că **ești om** | Bifează căsuța; e protecția site-ului portalului. |
+| Pagina de verificare („Verify you are human”) se reîncarcă singură înainte să apuci să bifezi | Folosește **Dinbox 0.2.1-beta** sau mai nou (0.2.0 avea această problemă). Dacă tot se întâmplă: închide Dinbox, șterge dosarul `%LOCALAPPDATA%\DinboxWindows\WebView2` și pornește din nou. |
 | Portalul cere din nou contul la fiecare pornire | Antivirusul sau un program de curățare șterge `%LOCALAPPDATA%\DinboxWindows\WebView2`. Adaugă dosarul la excepții. |
 | Portalul spune că ai prea multe dispozitive | Pentru portal, PC-ul este un **dispozitiv nou** (model *Windows PC*). Scoate un dispozitiv vechi din contul tău Dinbox sau întreabă furnizorul. Codul dispozitivului e în **F12 → About**. |
 | Tastele nu răspund | Dă un clic în fereastra Dinbox (fereastra trebuie să fie activă). |
@@ -164,7 +165,7 @@ Deschide o problemă (*issue*) la
 
 1. Fișierul **`dinbox.log`** (și `dinbox.old.log`, dacă există): **F12 → Open the log folder**, sau
    **Windows + R**, scrie `%LOCALAPPDATA%\DinboxWindows`, apasă **Enter** și atașează-le de acolo.
-2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.0-beta*) și versiunea de Windows
+2. Versiunea Dinbox pentru Windows (**F12 → About**, de exemplu *0.2.1-beta*) și versiunea de Windows
    (*Settings → System → About*).
 3. Ce ai făcut, ce canal și ce mesaj ai văzut (o captură de ecran ajută: **Windows + Shift + S**).
 

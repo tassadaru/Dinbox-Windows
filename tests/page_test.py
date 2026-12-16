@@ -30,13 +30,14 @@ def make_media(folder):
 
 def page_scripts():
     """The same text MainForm.PageScripts() injects."""
-    parts = []
+    parts = ["(function(){if(window.top!==window)return;try{var n=performance.getEntriesByType('navigation')[0];if(n&&n.responseStatus>=400)return;}catch(e){}if(/^\\/cdn-cgi\\//.test(location.pathname))return;\n"]
     for path, g in ((hls_js, 'Hls'), (mpegts_js, 'mpegts')):
         code = re.sub(r'//# sourceMappingURL=\S*', '', open(path, encoding='utf-8').read())
         parts.append("(function(){if(window.top!==window||window.__dinbox)return;var had=Object.prototype.hasOwnProperty.call(window,'%s'),old=window.%s;var exports,module,define;\n" % (g, g))
         parts.append(code)
         parts.append("\n;var L=window.__dinboxLibs=window.__dinboxLibs||{};L.%s=window.%s;if(had)window.%s=old;else try{delete window.%s;}catch(e){window.%s=undefined;}}).call(window);\n" % (g, g, g, g, g))
     parts.append(open(os.path.join(root, 'web', 'shim.js'), encoding='utf-8').read())
+    parts.append("\n})();\n")
     return ''.join(parts)
 
 
@@ -86,18 +87,18 @@ def main():
     media = os.path.join(out, 'site', 'media')
     make_media(media)
     site = os.path.join(out, 'site')
-    with open(os.path.join(here, 'selftest.html'), 'rb') as f, open(os.path.join(site, 'selftest.html'), 'wb') as g:
-        g.write(f.read())
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=site)
-    handler.log_message = lambda *a: None
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = 'http://127.0.0.1:%d/selftest.html' % server.server_address[1]
+    for name in ('selftest.html', 'challenge.html'):
+        with open(os.path.join(here, name), 'rb') as f, open(os.path.join(site, name), 'wb') as g:
+            g.write(f.read())
+    import socket, time
+    sock = socket.socket(); sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]; sock.close()
+    server = subprocess.Popen([sys.executable, os.path.join(here, 'serve.py'), site, str(port)], stderr=subprocess.DEVNULL)
+    time.sleep(1)
+    url = 'http://127.0.0.1:%d/selftest.html' % port
     result = {}
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
-        page = browser.new_page(viewport={'width': 1280, 'height': 720},
-                                user_agent='Mozilla/5.0 (Linux; Android 11; DinboxWindows Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Safari/537.36')
+        page = browser.new_page(viewport={'width': 1280, 'height': 720})
         page.on('console', lambda m: print('console:', m.text) if m.type in ('error', 'warning') else None)
 
         page.add_init_script(FAKE_HOST)
@@ -120,8 +121,16 @@ def main():
                 result.update(m)
                 break
         logs = page.evaluate('window.__hostLog.filter(function(m){return m.t==="log"}).map(function(m){return m.m})')
+        # A page sent with HTTP 403 (a site's check page) must be left alone.
+        page.goto('http://127.0.0.1:%d/challenge.html' % port)
+        page.wait_for_timeout(1500)
+        check = page.evaluate('window.__hostLog.filter(function(m){return m.a==="challenge"}).pop() || null')
         browser.close()
-    server.shutdown()
+    server.terminate()
+    if result.get('report') is not None:
+        ok = bool(check and check.get('ok'))
+        result['report'].setdefault('results', []).append({'name': "A server's check page is left alone", 'ok': ok, 'detail': check and check.get('detail')})
+        result['ok'] = bool(result.get('ok')) and ok
     report = result.get('report', {})
     with open(os.path.join(out, 'report.json'), 'w') as f:
         json.dump({'report': report, 'log': logs}, f, indent=1)

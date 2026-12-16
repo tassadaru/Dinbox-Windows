@@ -1,7 +1,9 @@
 ﻿<#
-Dinbox.exe's self-test on Windows: makes test videos with ffmpeg, serves tests\selftest.html on 127.0.0.1 and runs
-  Dinbox.exe --selftest http://127.0.0.1:8765/selftest.html <out>
-The page plays the portal's part (DeviceInfo, settings, keys, HLS, MPEG-TS, MPEG-2 through VLC, VLC chosen).
+Dinbox.exe's self-test on Windows: makes test videos with ffmpeg, serves them on 127.0.0.1 (tests\serve.py) and runs
+  Dinbox.exe --selftest "https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/" <out>
+The page plays the portal's part (DeviceInfo, settings, keys, HLS, MPEG-TS, MPEG-2 through VLC, VLC chosen) from
+an address of its own, while the videos come from another server without cross-site headers, like the provider's.
+At the end Dinbox.exe opens a page sent with HTTP 403 (like "Verify you are human"), which it must leave alone.
 Screenshots, report.json and dinbox.log end up in <out> (default build\selftest). Exit code 0 = all passed.
 
 Needs ffmpeg and Python 3 on PATH (the GitHub runner has Python; the workflow installs ffmpeg).
@@ -14,7 +16,7 @@ $Out = (Resolve-Path -LiteralPath $Out).Path
 $site = Join-Path $Out 'site'
 $media = Join-Path $site 'media'
 New-Item -ItemType Directory -Path (Join-Path $media 'hls') -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'selftest.html') -Destination $site -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'selftest.html'), (Join-Path $PSScriptRoot 'challenge.html') -Destination $site -Force
 
 $src = @('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '12')
 $jobs = @(
@@ -30,13 +32,13 @@ foreach ($j in $jobs) {
     if ($LASTEXITCODE) { throw "ffmpeg couldn't make $($j.Out)" }
 }
 
-$server = Start-Process -FilePath python -ArgumentList @('-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', "`"$site`"") -PassThru -WindowStyle Hidden
+$server = Start-Process -FilePath python -ArgumentList @("`"$(Join-Path $PSScriptRoot 'serve.py')`"", "`"$site`"", '8765') -PassThru -WindowStyle Hidden
 try {
     Start-Sleep -Seconds 2
     $log = Join-Path $env:LOCALAPPDATA 'DinboxWindows\dinbox.log'
     if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log -Force }
     Write-Host "Running $Exe --selftest ..."
-    $p = Start-Process -FilePath $Exe -ArgumentList @('--selftest', 'http://127.0.0.1:8765/selftest.html', "`"$Out`"") -PassThru
+    $p = Start-Process -FilePath $Exe -ArgumentList @('--selftest', '"https://selftest.dinbox/selftest.html?media=http://127.0.0.1:8765/media/"', "`"$Out`"") -PassThru
     if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Dinbox.exe --selftest did not finish in 5 minutes.' }
     $code = $p.ExitCode
 } finally {

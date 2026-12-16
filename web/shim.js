@@ -8,6 +8,9 @@
 //     for streams the browser can't play (MPEG-2, AC-3, UDP...) or when the user chooses VLC.
 // Replies and events go back to the page the way the Android app sends them: onAppCallback(id,'value'),
 // onVideoStart(n), onVideoBufferingBegin(), onAppKeyEvent(code), and so on.
+// The browser keeps its own identity (user agent): the portal is told it runs on the Android box by setting
+// Device.deviceKind, the value its own Device.getDeviceKind() returns first. Dinbox.exe doesn't run this
+// script at all on a server's check or error page (HTTP 4xx/5xx, such as "Verify you are human").
 (function () {
   'use strict';
   if (window.__dinbox) return;
@@ -24,6 +27,28 @@
   function post(o) { try { wv.postMessage(o); } catch (e) { } }
   function log(m) { post({ t: 'log', m: String(m) }); }
   D.log = log;
+
+  // The portal's engine starts with `var Device = {...}` and asks Device.getDeviceKind(), which answers
+  // Device.deviceKind when it is set and reads the user agent otherwise. Set it as Device appears.
+  function markDevice(v) {
+    if (v && typeof v === 'object' && !v.deviceKind) { v.deviceKind = 'android_stb'; log('portal device: android_stb'); }
+  }
+  if (Object.getOwnPropertyDescriptor(window, 'Device')) markDevice(window.Device);
+  else {
+    try {
+      Object.defineProperty(window, 'Device', {
+        configurable: true, enumerable: true,
+        get: function () { return undefined; },
+        set: function (v) {
+          markDevice(v);
+          Object.defineProperty(window, 'Device', { value: v, writable: true, configurable: true, enumerable: true });
+        }
+      });
+    } catch (e) { log('Device hook failed: ' + e); }
+  }
+  window.addEventListener('load', function () {
+    setTimeout(function () { var d = window.Device; if (d && d.deviceKind) log('portal device kind: ' + d.deviceKind); }, 3000);
+  });
 
   // Calls a function of the page the way the Android app does with loadUrl("javascript:name(args)").
   function fire(name, args) {
@@ -167,6 +192,15 @@
 
   function keyOf(url) { return String(url).split('?')[0]; }
 
+  // hls.js and mpegts.js read the stream through Dinbox.exe's relay, which adds the headers browsers need
+  // to play video from another site (the provider's servers don't send them). <video> doesn't need them.
+  function relay(url) {
+    if (!prefs.relay || !/^https?:\/\//i.test(url)) return url;
+    var b = btoa(unescape(encodeURIComponent(url))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var name = (url.split('#')[0].split('?')[0].split('/').pop() || '').replace(/[^A-Za-z0-9._-]/g, '').slice(-40);
+    return prefs.relay + b + '/' + (name || 'stream');
+  }
+
   function enginesFor(url) {
     var u = String(url).toLowerCase(), path = u.split('#')[0].split('?')[0];
     var hlsOk = !!(Hls && Hls.isSupported()), tsOk = !!(mpegts && mpegts.isSupported && mpegts.isSupported());
@@ -257,7 +291,8 @@
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
     showEl('video');
-    hls.loadSource(my.url);
+    my.src = relay(my.url);
+    hls.loadSource(my.src);
     hls.attachMedia(video);
   }
 
@@ -283,7 +318,8 @@
 
   function startMpegts(my, type) {
     hookTsLog();
-    var p = mpegts.createPlayer({ type: type === 'flv' ? 'flv' : 'mpegts', isLive: true, url: my.url },
+    my.src = relay(my.url);
+    var p = mpegts.createPlayer({ type: type === 'flv' ? 'flv' : 'mpegts', isLive: true, url: my.src },
       { enableWorker: false, lazyLoad: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 6, liveBufferLatencyMinRemain: 1.5, autoCleanupSourceBuffer: true });
     my.ts = p;
     p.on(mpegts.Events.ERROR, function (type, detail, info) {
@@ -298,6 +334,7 @@
 
   function startNative(my) {
     showEl('video');
+    my.src = my.url;
     video.src = my.url;
     tryPlay(my);
   }
@@ -681,7 +718,7 @@
   // ------------------------------------------------------------------ start
 
   D.state = function () {
-    return { engine: cur && cur.engine, started: !!(cur && cur.started), url: cur && cur.url, tried: cur ? cur.tried.slice() : [], frames: D.frames || 0,
+    return { engine: cur && cur.engine, started: !!(cur && cur.started), url: cur && cur.url, relayed: !!(cur && cur.src && cur.src !== cur.url && cur.engine !== 'vlc'), tried: cur ? cur.tried.slice() : [], frames: D.frames || 0,
       shape: canvasShape(), layer: { x: layerStyle.x, y: layerStyle.y, w: layerStyle.w, h: layerStyle.h, top: layerStyle.top, shown: !!(box && box.style.display !== 'none') }, aspect: aspect, prefs: prefs, screen: [screenW, screenH] };
   };
   window.addEventListener('pagehide', function () { stopAll(false); });

@@ -9,7 +9,7 @@ the TV box**, full screen on the PC. Nothing else to install: no Android emulato
 ## How it works
 
 * `Dinbox.exe` opens the Dinbox portal in **Microsoft Edge WebView2**, the browser engine that comes with
-  Windows 10 and 11.
+  Windows 10 and 11, as an ordinary browser would (see [Security](#security-and-the-portals-site-protection)).
 * Towards the portal, `Dinbox.exe` plays the part of the Android box: it gives the page the same
   `AndroidApp` interface the Android app has (device info, settings, video, picture shape, audio and
   subtitle tracks, remote-control keys), so the portal behaves as it does on the box.
@@ -83,12 +83,18 @@ All in `%LOCALAPPDATA%\DinboxWindows`:
 
 Deleting the folder resets Dinbox (you sign in to the portal again).
 
-## Security
+## Security and the portal's site protection
 
-Video servers send their streams without the headers browsers ask for when a page plays video from another
-site; the Android app doesn't need them. So the Dinbox window doesn't apply those cross-site checks, like
-the Android app. To keep that safe, **only the portal's own domain opens in the Dinbox window**: links to
-anything else open in your normal browser. Dinbox keeps its own browser profile, separate from Edge's.
+* The Dinbox window is a normal Edge WebView2 with its security checks on, and it keeps the browser's real
+  identity. The portal learns it's on the "Android box" from Dinbox itself (its `Device.deviceKind`), not
+  from a changed user agent. Pages a server sends with an error status, such as a site's "Verify you are
+  human" check (HTTP 403), get nothing added by Dinbox.
+* Video servers send their streams without the headers browsers need before a page may read video from
+  another site (the Android app doesn't need them). The browser player reads them through a small relay
+  inside `Dinbox.exe`, on `127.0.0.1` only and behind a random key, which adds those headers. VLC reads the
+  streams directly.
+* Only the portal's own domain opens in the Dinbox window: links to anything else open in your normal
+  browser. Dinbox keeps its own browser profile, separate from Edge's.
 
 ## Building
 
@@ -97,8 +103,9 @@ downloads, each checked against a pinned checksum, the WebView2 SDK (nuget.org),
 (npmjs.com) and VLC 3 (VideoLAN). The result is `build\Dinbox.exe`.
 
 The GitHub workflow builds every push and runs the self-test (`tests\selftest.ps1`): the real `Dinbox.exe`
-plays test streams (HLS, MPEG-TS, MPEG-2, widescreen SD) through a test page that calls it like the portal
-does, and the screenshots are kept with the run. `tests/page_test.py` tests the page side
+plays test streams (HLS, MPEG-TS, MPEG-2, widescreen SD) from a server without cross-site headers, through
+a test page that calls it like the portal does; it also checks that a 403 check page is left alone. The
+screenshots are kept with the run. `tests/page_test.py` tests the page side
 (`web/shim.js`) in Google Chrome on any system.
 
 A tag `vX.Y.Z` (or a release published on GitHub) builds the release and attaches `Dinbox.exe`.
