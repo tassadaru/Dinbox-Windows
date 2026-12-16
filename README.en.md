@@ -77,13 +77,15 @@ without a tag were internal tests, included in the next published one. All the d
 [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
-### 0.3.7-beta (in testing): messages and reconnecting when the broadcast stops, the best quality
+### 0.3.7-beta (in testing): messages and reconnecting when the broadcast stops, the best quality, adaptive downloading
 
 * As in Dinbox Reborn fix12: the last picture stays on screen, a message in the middle says what happened and
   counts the tries, and Dinbox asks for a fresh link by itself, for at most a minute. *The broadcast is back*
   when it works.
 * **A speed test on the go:** channels with several qualities start straight at the best one the connection
   carries; **F12 → Always the highest video quality** always picks the highest.
+* **Adaptive downloading:** the connections set themselves (2–16, from how fast pieces arrive), and the next 2
+  pieces download ahead while the current one plays.
 
 <a name="v0.3.6"></a>
 ### 0.3.6-beta (`v0.3.6b`, latest published): a bigger video cushion, more connections

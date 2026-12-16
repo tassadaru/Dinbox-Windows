@@ -64,6 +64,13 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   mai bună pe care o duce conexiunea (înainte pornea de jos și urca) și se adaptează în continuare; cu
   **F12 → Always the highest video quality**, pornește și rămâne la cea mai înaltă. Meniul F12 arată ultima
   viteză măsurată.
+* **Descărcare adaptivă.** Numărul de conexiuni pe care vine o bucată de video se reglează singur, pentru
+  fiecare server, între 2 și 16: dacă o bucată vine în mai mult de jumătate din timpul în care se redă, se
+  adaugă 2 conexiuni; dacă vine de peste 6 ori mai repede, se renunță la una (înainte: fix 12).
+* **Bucățile următoare se descarcă din timp:** cât rulează o bucată, următoarele 2 vin deja și așteaptă în
+  memorie, deci rețeaua nu stă între bucăți. Doar pe canalele cu o singură calitate (pe cele cu mai multe,
+  playerul alege calitatea după cât de repede vin bucățile și nu trebuie păcălit).
+* Viteza folosită pentru alegerea calității e acum viteza reală a rețelei, măsurată de Dinbox la descărcare.
 
 **English**
 
@@ -83,6 +90,13 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   last measured speed.
 
 ---
+* **Adaptive downloading.** The number of connections a video piece comes over sets itself, per server,
+  between 2 and 16: when a piece takes more than half its playing time to arrive, 2 connections are added;
+  when it comes more than 6 times faster, one is dropped (before: a fixed 12).
+* **The next pieces download ahead:** while one piece plays, the next 2 are already coming and wait in memory,
+  so the network never idles between pieces. Only on single-quality channels (on those with several, the
+  player picks the quality from how fast pieces arrive and mustn't be misled).
+* The speed used to pick the quality is now the network's real speed, measured by Dinbox while downloading.
 
 ## 0.3.6-beta
 

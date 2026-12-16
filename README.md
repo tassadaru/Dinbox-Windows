@@ -77,12 +77,14 @@ conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incl
 detaliile: [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
-### 0.3.7-beta (în test): mesaje și reconectare când transmisia se oprește, cea mai bună calitate
+### 0.3.7-beta (în test): mesaje și reconectare când transmisia se oprește, cea mai bună calitate, descărcare adaptivă
 
 * Ca la Dinbox Reborn fix12: ultima imagine rămâne pe ecran, un mesaj în mijloc spune ce s-a întâmplat și
   numără încercările, iar Dinbox cere singur un link nou, cel mult un minut. *Transmisia a revenit* când merge.
 * **Test de viteză din mers:** canalele cu mai multe calități pornesc direct la cea mai bună pe care o duce
   conexiunea; **F12 → Always the highest video quality** alege mereu cea mai înaltă.
+* **Descărcare adaptivă:** conexiunile se reglează singure (2–16, după cât de repede vin bucățile), iar
+  următoarele 2 bucăți se descarcă din timp, cât rulează cea curentă.
 
 <a name="v0.3.6"></a>
 ### 0.3.6-beta (`v0.3.6b`, cea mai nouă publicată): rezervă mai mare de video, mai multe conexiuni
