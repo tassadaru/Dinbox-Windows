@@ -36,6 +36,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if path == '/api/tvmiddleware/api/health/check/':
                 with open(os.path.join(root, 'clearance-visits.txt'), 'a', encoding='utf-8') as f:
                     f.write(('200' if cleared else '403') + '\n')
+            if cleared and path == '/api/channel/url/':   # a fresh stream link each time, as the portal's channel/url
+                Handler.links = getattr(Handler, 'links', 0) + 1
+                host = self.headers.get('Host') or '127.0.0.1'
+                body = '{"error":0,"url":"http:\\/\\/%s\\/media\\/hls\\/index.m3u8?n=%d"}' % (host, Handler.links)
+                return self.send_body(200, body.encode(), 'application/json')
             if cleared:
                 return self.send_body(200, b'{"error":0,"value":42}', 'application/json')
             page = b'<!doctype html><title>Just a moment...</title><p>Checking (cf_chl_test)</p><script>document.cookie="cf_clearance=ok; path=/";setTimeout(function(){location.reload()},400)</script>'

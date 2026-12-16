@@ -76,8 +76,14 @@ De la cea mai nouă la cea mai veche; fiecare versiune spune doar ce aduce în p
 conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incluse în următoarea publicată. Toate
 detaliile: [CHANGELOG.md](CHANGELOG.md).
 
+<a name="v0.3.7"></a>
+### 0.3.7-beta (în test): mesaje și reconectare când transmisia se oprește
+
+* Ca la Dinbox Reborn fix12: ultima imagine rămâne pe ecran, un mesaj în mijloc spune ce s-a întâmplat și
+  numără încercările, iar Dinbox cere singur un link nou, cel mult un minut. *Transmisia a revenit* când merge.
+
 <a name="v0.3.6"></a>
-### 0.3.6-beta (`v0.3.6b`, cea mai nouă): rezervă mai mare de video, mai multe conexiuni
+### 0.3.6-beta (`v0.3.6b`, cea mai nouă publicată): rezervă mai mare de video, mai multe conexiuni
 
 * **Rezervă mai mare:** canalele live rulează cât de în urmă permite lista furnizorului (până la 30 s, nu 18;
   pe canalele de test, cam 24 s), iar playerul ține până la 60 s de video pregătit, ca un drum lent (VPN) să

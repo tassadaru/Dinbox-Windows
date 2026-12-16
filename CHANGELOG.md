@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.6-beta (`v0.3.6b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.7-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
+| 0.3.6-beta (`v0.3.6b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
 | 0.3.5-beta (`v0.3.5b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | HD se oprea uneori printr-un VPN lent / HD stopped at times through a slow VPN |
 | 0.3.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.5-beta / internal test, included in 0.3.5-beta |
 | 0.3.3-beta (`v0.3.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | 4K se oprea uneori printr-un VPN / 4K stopped at times through a VPN |
@@ -42,6 +43,34 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.7-beta
+
+**Română**
+
+* **Când un canal sau un film se oprește, ultima imagine rămâne pe ecran și un mesaj spune ce s-a întâmplat**,
+  ca la Dinbox Reborn fix12. Mesajul, în română și în engleză, apare în mijlocul ecranului, de exemplu:
+  *Imaginea s-a oprit. Legătura cu furnizorul s-a întrerupt. Reconectez… încercarea 3 din 20 · următoarea în 3 s*.
+* **Reia singur:** Dinbox cere imediat furnizorului un link nou (repetă cererea cu care portalul a primit
+  linkul; dacă nu o știe, redeschide același link), apoi din nou după fiecare încercare eșuată, cel mult un minut.
+  Când merge: *Transmisia a revenit*. Un film continuă de unde s-a oprit. După un minut: un mesaj final, iar
+  eroarea ajunge la portal, ca înainte. Schimbarea canalului oprește reîncercările.
+* Dacă imaginea stă pe loc: după 2 secunde apare *Imaginea s-a oprit: transmisia întârzie. Aștept semnalul…*,
+  iar după 6 secunde Dinbox reia transmisia ca mai sus.
+
+**English**
+
+* **When a channel or film stops, the last picture stays on screen and a message says what happened**, as in
+  Dinbox Reborn fix12. The message, in Romanian and English, shows in the middle of the screen, for example:
+  *The picture paused. The connection to the TV provider dropped. Reconnecting… attempt 3 of 20 · next in 3 s*.
+* **It resumes by itself:** Dinbox asks the provider for a fresh link right away (it repeats the request that
+  gave the portal the link; if it doesn't know it, it reopens the same link), then again after each failed try,
+  for at most a minute. When it works: *The broadcast is back*. A film carries on where it stopped. After a
+  minute: a final message, and the error reaches the portal as before. Changing channel stops the retries.
+* If the picture stands still: after 2 seconds *The picture paused: the broadcast is delayed. Waiting for the
+  signal…*, and after 6 seconds Dinbox resumes the broadcast as above.
 
 ---
 

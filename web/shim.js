@@ -290,6 +290,7 @@
   function webFail(reason) {
     var my = cur;
     if (!my || my.engine === 'vlc') return;
+    if (rcStreamFailed(my, reason)) return;   // a stream that was playing: reconnect (see "a stream that stops")
     log('web player: ' + reason);
     destroyWeb(my);
     if (my.started) {   // was playing: try the same engine once more, then VLC
@@ -654,6 +655,8 @@
   function started(my, durationSeconds) {
     if (cur !== my) return;
     clearTimeout(my.timer);
+    if (rc.active && rc.my === my) { my.buffering = false; fire('onVideoBufferingEnd'); rcRecovered(); return; }
+    rcStallClear();
     if (!my.started) {
       my.started = true; my.buffering = false; errorRun = 0;
       my.dur = Math.max(0, Math.round(durationSeconds || 0));
@@ -672,6 +675,7 @@
   function buffering(my, on) {
     if (cur !== my || my.buffering === on) return;
     my.buffering = on;
+    if (on) rcStallBegin(my); else rcStallClear();
     fire(on ? 'onVideoBufferingBegin' : 'onVideoBufferingEnd');
   }
   function completed(my) {
@@ -693,6 +697,7 @@
 
   function stopAll(report) {
     var my = cur;
+    if (rc.active || rc.stalled) rcCancel(report ? 'stopped' : 'another channel');
     if (my) lastPositionMs = positionMs();
     cur = null;
     if (my) {
@@ -869,6 +874,7 @@
   // is held here: Dinbox.exe passes the check again in a background view (Clearance.cs), then the call goes out
   // again and the portal gets that answer, as if nothing happened. One retry per call; calls made meanwhile wait.
   var clear = { waiting: [], busy: false, timer: 0, held: 0 };
+  var links = {}, replayCall = null;   // stream link (without its query) -> the server call that gave it
   function renewClearance(url) {
     return new Promise(function (resolve) {
       clear.waiting.push(resolve);
@@ -900,6 +906,34 @@
       if (/challenge/i.test(cf)) return true;
       try { return (x.responseType === '' || x.responseType === 'text') && /challenge-platform|cf_chl_|cf-chl|Just a moment/i.test(x.responseText); } catch (e) { return false; }
     }
+    // Stream links in the portal's server answers (channel/url, video/url...): which call gave which link, so
+    // that a stream that stops can ask the same call again for a fresh link (see "a stream that stops").
+    function mediaLinks(text) {
+      var out = [], m, re = /https?:(?:\/\/|\\\/\\\/)[^\s"'<>]+/g;
+      while ((m = re.exec(text)) && out.length < 50) {
+        var u = m[0].replace(/\\\//g, '/').replace(/&amp;/g, '&');
+        if (/\.(m3u8?|ts|mpd|mp4|flv)(\?|$)/i.test(u) || /\/(video|mono|index|playlist)\.m3u8/i.test(u)) out.push(u);
+      }
+      return out;
+    }
+    function noteLinks(d, x) {
+      var text = '';
+      try { if (x.responseType === '' || x.responseType === 'text') text = x.responseText || ''; } catch (e) { }
+      if (!text || text.length > 2000000) return;
+      var found = mediaLinks(text);
+      found.forEach(function (u) { links[keyOf(u)] = { method: d.method, url: d.url, headers: d.headers.slice(), body: d.body }; });
+      if (found.length) { var n = 0; for (var k in links) n++; if (n > 300) links = {}; }
+    }
+    replayCall = function (src, done) {
+      var x = new X();
+      try {
+        open.call(x, src.method, src.url, true);
+        src.headers.forEach(function (h) { setHeader.call(x, h[0], h[1]); });
+        x.timeout = 10000;
+        x.onreadystatechange = function () { if (x.readyState === 4) done(x.status === 200 ? mediaLinks(x.responseText || '') : null, x.status); };
+        send.call(x, src.body === undefined ? null : src.body);
+      } catch (e) { done(null, 0); }
+    };
     P.open = function (method, url, async) {
       this.__dc = (async !== false && apiCall(url)) ? { method: method, url: String(url), headers: [], front: this } : null;
       return open.apply(this, arguments);
@@ -955,6 +989,7 @@
       function end(names) {
         if (d.aborted || d.inner !== x) return;
         d.finished = true; d.shown = x; d.state = 4;
+        if (x.status === 200) noteLinks(d, x);
         fireOn(d, names, x);
       }
       x.onreadystatechange = function () {
@@ -1050,6 +1085,183 @@
     log('notice: ' + noticeEl.textContent);
   }
   D.showNotice = showNotice;
+
+  // ------------------------------------------------------------------ a stream that stops
+  // As Dinbox Reborn fix12 does on the TV box: when a channel or film that was playing stops (the provider breaks
+  // off the broadcast, the connection drops, or the picture stays stuck for 6 s), the last picture stays on screen
+  // and a message in the middle says what happened, in Romanian and English, and counts the tries. Dinbox asks
+  // the provider for a fresh link right away (the portal's own server call that gave the link, sent again; if it
+  // isn't known, the same link is opened again), then again after each failed try, for at most a minute (20
+  // tries). Success: "the broadcast is back". After a minute: a final message, and the error goes to the portal
+  // as before. Changing channel or leaving the player cancels it. (Browser player; VLC has its own retries.)
+  var noteEl = null, noteTimer = 0;
+  function showNote(text, ms) {
+    if (!document.documentElement) return;
+    if (!noteEl) {
+      noteEl = document.createElement('div');
+      noteEl.id = 'dinbox-note';
+      css(noteEl, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', padding: '22px 34px',
+        background: 'rgba(8,12,20,.86)', color: '#fff', 'border-radius': '14px', border: '1px solid rgba(255,255,255,.22)',
+        font: '600 22px/1.4 "Segoe UI", Arial, sans-serif', 'max-width': '90%', 'text-align': 'center', 'white-space': 'pre-line', 'z-index': '2147483646',
+        'pointer-events': 'none', 'box-shadow': '0 8px 30px rgba(0,0,0,.55)', display: 'none', margin: '0' });
+    }
+    if (!noteEl.isConnected) document.documentElement.appendChild(noteEl);
+    if (noteEl.textContent !== text) noteEl.textContent = text;
+    css(noteEl, { display: 'block' });
+    clearTimeout(noteTimer);
+    if (ms) noteTimer = setTimeout(hideNote, ms);
+  }
+  function hideNote() { clearTimeout(noteTimer); if (noteEl) css(noteEl, { display: 'none' }); }
+  D.noteText = function () { return noteEl && noteEl.style.display !== 'none' ? noteEl.textContent : ''; };
+
+  var RC_TRIES = 20, RC_MAX_MS = 60000, RC_EVERY_MS = 3000, RC_TRY_MS = 10000;
+  var rc = { active: false, my: null, kind: 0, code: 0, tries: 0, t0: 0, lastTry: 0, tick: 0, stallNote: 0, stuck: 0, stalled: false, resumeAt: 0, tryFailed: false };
+  var PROVIDER = 1, CONNECTION = 2, STUCK = 3;
+
+  // the stream stopped playing: true when it is handled here (not passed on as before)
+  function rcStreamFailed(my, reason) {
+    if (!my || my.engine === 'vlc') return false;
+    var code = +(String(reason).match(/HTTP (\d{3})/) || [])[1] || 0;
+    if (rc.active && rc.my === my) {
+      if (code) rc.code = code;
+      rc.tryFailed = true;
+      log('reconnect: try ' + rc.tries + ' failed (' + (code ? 'HTTP ' + code : reason) + ')');
+      destroyWeb(my);
+      return true;
+    }
+    if (!my.started) return false;   // never played: as before
+    rcStart(my, code ? PROVIDER : CONNECTION, code);
+    return true;
+  }
+  // the last picture, kept on screen over the video while it reconnects (the player itself goes black)
+  var stillEl = null;
+  function keepPicture() {
+    try {
+      if (!video || !inner || !video.videoWidth) return;
+      var w = Math.min(1920, video.videoWidth), h = Math.round(video.videoHeight * w / video.videoWidth);
+      if (!stillEl) {
+        stillEl = document.createElement('canvas');
+        css(stillEl, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', margin: '0', padding: '0', border: '0', 'pointer-events': 'none' });
+      }
+      stillEl.width = w; stillEl.height = h;
+      var c = stillEl.getContext('2d');
+      c.drawImage(video, 0, 0, w, h);
+      var px = c.getImageData(0, 0, w, h).data, max = 0;
+      for (var y = 0; y < 6; y++) for (var x = 0; x < 8; x++) {
+        var i = ((Math.floor((y + 0.5) * h / 6) * w) + Math.floor((x + 0.5) * w / 8)) * 4;
+        max = Math.max(max, (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10);
+      }
+      if (max < 16) { log('reconnect: the picture was already black, nothing to keep'); return; }
+      css(stillEl, { 'object-fit': video.style.objectFit || 'contain', display: 'block' });
+      inner.appendChild(stillEl);
+      log('reconnect: last picture kept on screen (' + w + 'x' + h + ')');
+    } catch (e) { log('reconnect: picture copy failed: ' + e); }
+  }
+  function dropPicture() { if (stillEl) css(stillEl, { display: 'none' }); }
+  function rcStart(my, kind, code) {
+    rcStallClear();
+    keepPicture();
+    rc.active = true; rc.my = my; rc.kind = kind; rc.code = code; rc.tries = 0; rc.t0 = Date.now(); rc.tryFailed = false;
+    rc.resumeAt = my.dur > 0 ? positionMs() / 1000 : 0;   // a film carries on where it stopped
+    log('reconnect: the picture stopped (' + (kind === PROVIDER ? 'the provider answered HTTP ' + code : kind === CONNECTION ? 'connection lost' : 'stuck for 6 s') +
+        ') - a fresh link now, then after each failed try, for ' + RC_MAX_MS / 1000 + ' s');
+    clearInterval(rc.tick);
+    rc.tick = setInterval(rcTick, 1000);
+    rcAttempt();
+  }
+  function rcAttempt() {
+    var my = rc.my;
+    if (!rc.active || cur !== my) return;
+    rc.tries++; rc.lastTry = Date.now(); rc.tryFailed = false;
+    rcShow();
+    var tryNo = rc.tries;
+    rcFreshLink(my.url, function (u) {
+      if (!rc.active || cur !== my || rc.tries !== tryNo) return;
+      destroyWeb(my);
+      my.url = u || my.url;
+      my.buffering = true;
+      log('reconnect: try ' + tryNo + '/' + RC_TRIES + ' - ' + (u ? 'opening the fresh link' : 'opening the same link again'));
+      try {
+        if (my.engine === 'hls') startHls(my);
+        else if (my.engine === 'mpegts' || my.engine === 'flv') startMpegts(my, my.engine);
+        else startNative(my);
+        if (rc.resumeAt > 1) {
+          var at = rc.resumeAt, go = function () { video.removeEventListener('loadedmetadata', go); try { video.currentTime = at; } catch (e) { } };
+          video.addEventListener('loadedmetadata', go);
+        }
+      } catch (e) { rc.tryFailed = true; log('reconnect: try ' + tryNo + ' could not start: ' + e); }
+    });
+  }
+  // the server call that gave this link, asked again; '' when it isn't known or gives nothing new
+  function rcFreshLink(old, done) {
+    var src = links[keyOf(old)];
+    if (!src || !replayCall) { done(''); return; }
+    var finished = false, timer = setTimeout(function () { if (!finished) { finished = true; log('reconnect: no answer for a fresh link'); done(''); } }, 4000);
+    replayCall(src, function (found, status) {
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      var same = (found || []).filter(function (u) { return keyOf(u) === keyOf(old); })[0], u = same || (found || [])[0] || '';
+      if (!u) log('reconnect: the server call for a fresh link answered ' + (status ? 'HTTP ' + status : 'nothing') + ', without a link');
+      else { links[keyOf(u)] = src; log('reconnect: fresh link from the provider' + (u === old ? ' (the same link)' : '')); }
+      done(u);
+    });
+  }
+  function rcTick() {
+    if (!rc.active) return;
+    if (cur !== rc.my) { rcCancel('another stream'); return; }
+    var now = Date.now();
+    if (now - rc.t0 >= RC_MAX_MS) { rcGiveUp(); return; }
+    // the next try: 3 s after a failed one, or when a try brought no picture in 10 s
+    if (rc.tries < RC_TRIES && ((rc.tryFailed && now - rc.lastTry >= RC_EVERY_MS) || now - rc.lastTry >= RC_TRY_MS)) { rcAttempt(); return; }
+    rcShow();
+  }
+  function rcShow() {
+    var next = Math.max(1, Math.ceil(((rc.tryFailed ? RC_EVERY_MS : RC_TRY_MS) - (Date.now() - rc.lastTry)) / 1000)), last = rc.tries >= RC_TRIES;
+    var ro = rc.kind === PROVIDER ? 'Furnizorul a întrerupt transmisia pentru câteva clipe.' : rc.kind === CONNECTION ? 'Legătura cu furnizorul s-a întrerupt.' : 'Transmisia s-a blocat.';
+    var en = rc.kind === PROVIDER ? 'The TV provider briefly interrupted the broadcast.' : rc.kind === CONNECTION ? 'The connection to the TV provider dropped.' : 'The broadcast got stuck.';
+    showNote('Imaginea s-a oprit. ' + ro + '\nReconectez… încercarea ' + rc.tries + ' din ' + RC_TRIES + (last ? '' : ' · următoarea în ' + next + ' s') +
+      '\n\nThe picture paused. ' + en + '\nReconnecting… attempt ' + rc.tries + ' of ' + RC_TRIES + (last ? '' : ' · next in ' + next + ' s'), 0);
+  }
+  function rcRecovered() {
+    log('reconnect: playing again after ' + Math.round((Date.now() - rc.t0) / 1000) + ' s, ' + rc.tries + ' tries');
+    rcStop();
+    setTimeout(dropPicture, 600);   // the live picture is drawn by then
+    showNote('Transmisia a revenit.\n\nThe broadcast is back.', 2500);
+  }
+  function rcGiveUp() {
+    var my = rc.my, code = rc.code;
+    log('reconnect: gave up after ' + RC_MAX_MS / 1000 + ' s, ' + rc.tries + ' tries - the error goes to the portal');
+    rcStopAndDrop();
+    showNote('Nu am putut relua transmisia timp de un minut.\nÎncearcă alt canal sau revino mai târziu.\n\nThe broadcast could not be resumed for a minute.\nTry another channel or come back later.', 10000);
+    if (cur === my) failed(code ? 'HTTP ' + code : 'The broadcast could not be resumed');
+  }
+  function rcStop() { rc.active = false; rc.my = null; clearInterval(rc.tick); rcStallClear(); }
+  function rcStopAndDrop() { rcStop(); dropPicture(); }
+  function rcCancel(why) {
+    if (!rc.active && !rc.stalled) return;
+    log('reconnect: cancelled (' + why + ')');
+    rcStopAndDrop();
+    hideNote();
+  }
+  // a playing stream started buffering: after 2 s say so, after 6 s treat it as stuck
+  function rcStallBegin(my) {
+    if (rc.active || !my.started || my.engine === 'vlc') return;
+    rcStallClear();
+    rc.stallNote = setTimeout(function () {
+      if (cur !== my || !my.buffering || rc.active) return;
+      rc.stalled = true;
+      showNote('Imaginea s-a oprit: transmisia întârzie.\nAștept semnalul…\n\nThe picture paused: the broadcast is delayed.\nWaiting for the signal…', 0);
+      log('reconnect: buffering for 2 s, waiting');
+    }, 2000);
+    rc.stuck = setTimeout(function () { if (cur === my && my.buffering && !rc.active) rcStart(my, STUCK, 0); }, 6000);
+  }
+  function rcStallClear() {
+    clearTimeout(rc.stallNote); clearTimeout(rc.stuck);
+    if (rc.stalled) { rc.stalled = false; if (!rc.active) hideNote(); }
+  }
+  // for the self-test: the playing stream breaks off as if the connection dropped
+  D.simulateStreamLoss = function () { if (cur) webFail('simulated: connection lost'); };
+  D.reconnectState = function () { return { active: rc.active, tries: rc.tries, kind: rc.kind, note: D.noteText(), url: cur ? cur.url : '' }; };
 
   // ------------------------------------------------------------------ AndroidApp
 

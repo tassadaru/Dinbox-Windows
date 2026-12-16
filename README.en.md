@@ -76,8 +76,15 @@ Newest first; each version says only what it adds to the one below it, and holds
 without a tag were internal tests, included in the next published one. All the details:
 [CHANGELOG.md](CHANGELOG.md).
 
+<a name="v0.3.7"></a>
+### 0.3.7-beta (in testing): messages and reconnecting when the broadcast stops
+
+* As in Dinbox Reborn fix12: the last picture stays on screen, a message in the middle says what happened and
+  counts the tries, and Dinbox asks for a fresh link by itself, for at most a minute. *The broadcast is back*
+  when it works.
+
 <a name="v0.3.6"></a>
-### 0.3.6-beta (`v0.3.6b`, latest): a bigger video cushion, more connections
+### 0.3.6-beta (`v0.3.6b`, latest published): a bigger video cushion, more connections
 
 * **A bigger cushion:** live channels play as far behind the broadcast as the provider's list allows (up to
   30 s, not 18; about 24 s on the channels tested), and the player keeps up to 60 s of video ready, so a slow

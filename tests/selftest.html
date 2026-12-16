@@ -67,6 +67,7 @@ function resize(w, h) {   // asks Dinbox.exe for a window of this size, then let
 function shot(name) {
   return new Promise(function (resolve) { shotWaiters[name] = resolve; host({ a: 'shot', name: name }); setTimeout(resolve, 10000); });
 }
+function video() { return document.querySelector('#dinbox-video-layer video'); }
 function since(t0, n) { return events.filter(function (e) { return e.at >= t0 && e.n === n; }); }
 function state() { return window.__dinbox.state(); }
 
@@ -252,6 +253,35 @@ async function run() {
     await shot('notice');
     await sleep(3300);
     if (getComputedStyle(n).display !== 'none') throw new Error('did not hide by itself');
+  });
+  await test('A stream that stops: a message, then it plays again (as Dinbox Reborn fix12)', async function () {
+    var t0 = Date.now(), url = media + 'hls/index.m3u8', fresh = false;
+    if (!crossSite) {   // Chrome harness: the link comes from a server call (as the portal's channel/url), asked again for a fresh one
+      url = await new Promise(function (resolve) {
+        var x = new XMLHttpRequest();
+        x.open('GET', '/api/channel/url/?authkey=selftest-secret');
+        x.onreadystatechange = function () { if (x.readyState === 4) resolve(JSON.parse(x.responseText).url); };
+        x.send();
+      });
+      fresh = true;
+    }
+    AndroidApp.CallSub('VideoLoadChannel', true, url);
+    await waitFor(function () { return since(t0, 'onVideoStart').length; }, 45000, 'onVideoStart');
+    await sleep(1500);
+    window.__dinbox.simulateStreamLoss();
+    var s = window.__dinbox.reconnectState();
+    if (!s.active || !/Imaginea s-a oprit\. Legătura cu furnizorul s-a întrerupt\.\nReconectez… încercarea 1 din 20/.test(s.note) || !/The picture paused/.test(s.note)) throw new Error('message: ' + JSON.stringify(s));
+    var still = document.querySelector('#dinbox-video-layer canvas:last-child');
+    var kept = !!(still && still.style.display === 'block');
+    await shot('reconnecting');
+    if (!kept) throw new Error('the last picture is not kept on screen');
+    await waitFor(function () { return !window.__dinbox.reconnectState().active; }, 30000, 'playing again');
+    var after = window.__dinbox.reconnectState();
+    if (!/Transmisia a revenit/.test(after.note)) throw new Error('no "the broadcast is back": ' + JSON.stringify(after));
+    if (fresh && !/n=2/.test(after.url)) throw new Error('no fresh link: ' + after.url);
+    var p0 = video().currentTime; await sleep(1200);
+    if (!(video().currentTime > p0)) throw new Error('not playing after the reconnect');
+    return 'reconnected after ' + s.tries + ' try' + (fresh ? ', with a fresh link (' + after.url.replace(/^.*\?/, '?') + ')' : ', same link reopened');
   });
   await test('MPEG-TS in the browser player', function () { return play('mpegts', media + 'h264.ts', 'mpegts'); });
   await test('MPEG-2 falls back to VLC', function () { return play('vlc-fallback', media + 'mpeg2.ts', 'vlc', { timeout: 90000, shape: 16 / 9 }); });
