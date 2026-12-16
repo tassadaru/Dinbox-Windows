@@ -10,8 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.6-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
-| 0.3.5-beta (`v0.3.5b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
+| 0.3.6-beta (`v0.3.6b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.5-beta (`v0.3.5b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | HD se oprea uneori printr-un VPN lent / HD stopped at times through a slow VPN |
 | 0.3.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.5-beta / internal test, included in 0.3.5-beta |
 | 0.3.3-beta (`v0.3.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | 4K se oprea uneori printr-un VPN / 4K stopped at times through a VPN |
 | 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | rotița mouse-ului mișca doar meniul / the mouse wheel moved only the menu |
