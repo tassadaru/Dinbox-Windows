@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă / latest** |
+| 0.3.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
+| 0.3.2-beta (`v0.3.2b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
 | 0.3.1-beta (`v0.3.1b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
 | 0.3.0-beta (`v0.3b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | publicată / published |
 | 0.2.13-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.0-beta / internal test, included in 0.3.0-beta |
@@ -38,6 +39,24 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.3.3-beta
+
+**Română**
+
+* **Actualizarea se vede de la început și nu se mai pierde.** Descărcarea unei versiuni noi (cam 57 MB) poate
+  dura un minut sau două, iar până acum nu se vedea nimic în timpul ei; dacă închideai Dinbox între timp, se
+  pierdea și o lua de la capăt. Acum apare o notă („Dinbox … found: downloading the update in the background…”)
+  imediat ce e găsită, iar o descărcare întreruptă continuă de unde a rămas la pornirea următoare.
+
+**English**
+
+* **The update shows from the start and is no longer lost.** Downloading a new version (about 57 MB) can take
+  a minute or two, and nothing showed meanwhile; closing Dinbox during it lost it, and it started over. Now a
+  note ("Dinbox … found: downloading the update in the background…") shows as soon as it's found, and a cut-short
+  download carries on where it stopped the next time Dinbox starts.
 
 ---
 

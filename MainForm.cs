@@ -507,6 +507,10 @@ class MainForm : Form {
    Updater.Found found=null;
    Exception error=null;
    string feed=Updater.Feed;
+   Updater.Downloading=(version,size)=>BeginInvoke(new Action(()=>{
+     Log("update: Dinbox "+version+" found, downloading"+(size>0?" ("+size/1048576+" MB)":""));
+     if(Bridge!=null)Bridge.Post(new Dictionary<string,object>{{"t","notice"},{"text","Dinbox "+version+" found: downloading the update in the background\u2026"},{"ms",8000}});
+   }));
    try{found=await Task.Run(()=>Updater.Check(feed));}catch(Exception e){error=e;}
    updateChecking=false;
    if(error!=null){

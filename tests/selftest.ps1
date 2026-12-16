@@ -68,6 +68,9 @@ try {
         '{"tag_name":"v99","draft":false,"prerelease":true,"html_url":"https://example.invalid/v99","assets":[{"name":"Dinbox.exe","browser_download_url":"' + $base + '/Dinbox.exe"},{"name":"dinbox-update.json","browser_download_url":"' + $base + '/dinbox-update.json"}]}]')
     $downloaded = Join-Path $env:LOCALAPPDATA 'DinboxWindows\update\Dinbox-99.0.0-test.exe'
     Remove-Item -LiteralPath $downloaded -Force -ErrorAction SilentlyContinue
+    # half a download left by a Dinbox closed while it downloaded: it carries on from there
+    $bytes = [IO.File]::ReadAllBytes($Exe)
+    [IO.File]::WriteAllBytes("$downloaded.part", $bytes[0..([int]($bytes.Length / 2) - 1)])
     $u = Start-Process -FilePath $Exe -ArgumentList @('--update-check', "$base/releases.json") -PassThru -Wait
     $updateFound = ($u.ExitCode -eq 0) -and (Test-Path -LiteralPath $downloaded) -and ((Get-FileHash -Algorithm SHA256 -LiteralPath $downloaded).Hash.ToLowerInvariant() -eq $exeHash)
     $updateDetail = "exit code $($u.ExitCode)"
@@ -137,6 +140,9 @@ else { Write-Host "FAIL Everything goes out over IPv4: plain HTTP $httpOk, brows
 # The updater (see above)
 if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'version comparison test: passed' -SimpleMatch -Quiet)) { Write-Host 'PASS The updater compares versions' }
 else { Write-Host "FAIL The updater compares versions: $((Select-String -LiteralPath $logCopy -Pattern 'version comparison test' -SimpleMatch | Select-Object -First 1).Line)"; if ($code -eq 0) { $code = 1 } }
+$resumed = (Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy -Pattern 'update: carrying on from' -SimpleMatch -Quiet)
+$updateDetail += $(if ($resumed) { ', carried on from a half download' } else { ', did NOT carry on from the half download' })
+$updateFound = $updateFound -and $resumed
 if ($updateFound) { Write-Host "PASS The updater finds, downloads and checks a newer release: $updateDetail" }
 else { Write-Host "FAIL The updater finds, downloads and checks a newer release: $updateDetail; $((Select-String -LiteralPath $logCopy -Pattern 'update' -SimpleMatch | Select-Object -Last 2 | ForEach-Object { $_.Line }) -join ' | ')"; if ($code -eq 0) { $code = 1 } }
 if ($installed) { Write-Host "PASS The update replaces Dinbox.exe once the old one has closed: $installDetail" }

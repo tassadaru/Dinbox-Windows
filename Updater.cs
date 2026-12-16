@@ -74,6 +74,9 @@ static class Updater{
  }
 
  // The newest release newer than this build, downloaded and checked; null when this build is the newest.
+ // Told when a newer version is found, before its download (which can take a minute or two).
+ internal static Action<string,long> Downloading;
+
  internal static Found Check(string feed){
    var json=new JavaScriptSerializer{MaxJsonLength=int.MaxValue};
    var releases=json.Deserialize<List<Dictionary<string,object>>>(GetText(feed));
@@ -105,6 +108,8 @@ static class Updater{
    if(best==null)return null;
    long size=0;
    long.TryParse(S(bestInfo,"size")??"0",out size);
+   var tell=Downloading;
+   if(tell!=null)try{tell(best.Version,size);}catch(Exception){}
    best.Path=Download(bestUrl,best.Version,S(bestInfo,"sha256"),size);
    return best;
  }
@@ -120,9 +125,17 @@ static class Updater{
    string target=Path.Combine(Folder,"Dinbox-"+Regex.Replace(version,@"[^0-9A-Za-z.\-]","_")+".exe");
    if(File.Exists(target)&&Hash(target)==sha256)return target;   // downloaded before
    string part=target+".part";
-   using(var resp=Request(url,60000).GetResponse())
-   using(var s=resp.GetResponseStream())
-   using(var f=File.Create(part))s.CopyTo(f);
+   // A download cut short (Dinbox closed, the network dropped) carries on where it stopped next time.
+   long have=File.Exists(part)?new FileInfo(part).Length:0;
+   if(size>0&&have>=size){File.Delete(part);have=0;}
+   var req=Request(url,60000);
+   if(have>0)req.AddRange(have);
+   using(var resp=(HttpWebResponse)req.GetResponse())
+   using(var s=resp.GetResponseStream()){
+     bool resumed=have>0&&resp.StatusCode==HttpStatusCode.PartialContent;
+     if(have>0)Program.Log("update: "+(resumed?"carrying on from "+have/1048576+" MB":"starting the download again"));
+     using(var f=new FileStream(part,resumed?FileMode.Append:FileMode.Create,FileAccess.Write))s.CopyTo(f);
+   }
    long got=new FileInfo(part).Length;
    string why=size>0&&got!=size?"the download has "+got+" bytes, the release says "+size
              :Hash(part)!=sha256?"the download's SHA-256 doesn't match the release's"
