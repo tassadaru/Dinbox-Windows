@@ -64,6 +64,7 @@ jobs:
             build/selftest/*.png
             build/selftest/report.json
             build/selftest/dinbox.log
+            build/selftest/memory.csv
 
       - name: Publish release
         if: (github.ref_type == 'tag' || github.event.inputs.release_tag != '') && steps.test.outcome == 'success'

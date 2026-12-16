@@ -36,6 +36,7 @@ $server = Start-Process -FilePath python -ArgumentList @("`"$(Join-Path $PSScrip
 try {
     Start-Sleep -Seconds 2
     $log = Join-Path $env:LOCALAPPDATA 'DinboxWindows\dinbox.log'
+    Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'DinboxWindows\memory.csv') -Force -ErrorAction SilentlyContinue
     # A log as Dinbox 0.2.0-0.2.2 left it: the saved settings and a stream token must go, the rest stays.
     New-Item -ItemType Directory -Path (Split-Path $log) -Force | Out-Null
     Set-Content -LiteralPath $log -Encoding UTF8 -Value @(
@@ -49,6 +50,8 @@ try {
 } finally {
     Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
     if (Test-Path -LiteralPath $log) { Copy-Item -LiteralPath $log -Destination $Out -Force }
+    $mem = Join-Path $env:LOCALAPPDATA 'DinboxWindows\memory.csv'
+    if (Test-Path -LiteralPath $mem) { Copy-Item -LiteralPath $mem -Destination $Out -Force }
 }
 
 # The log must not hold the portal's saved settings (account, password) or stream tokens.
@@ -60,6 +63,13 @@ if ((Test-Path -LiteralPath $logCopy) -and (Select-String -LiteralPath $logCopy 
     Write-Host 'FAIL Cleaning the old log removed too much'
     if ($code -eq 0) { $code = 1 }
 } else { Write-Host 'PASS The log holds no saved settings or stream tokens, old entries included' }
+
+# memory.csv: a row every 15 s, with the page's JavaScript heap while the self-test page was open.
+$memCopy = Join-Path $Out 'memory.csv'
+$rows = if (Test-Path -LiteralPath $memCopy) { @(Import-Csv -LiteralPath $memCopy) } else { @() }
+$withPage = @($rows | Where-Object { $_.page_js_mb -and $_.page_dom_nodes })
+if ($rows.Count -ge 2 -and $withPage.Count -ge 1) { Write-Host "PASS Memory is recorded: $($rows.Count) rows, last: Dinbox $($rows[-1].dinbox_private_mb) MB, WebView2 $($rows[-1].webview2_total_mb) MB, page JS $($withPage[-1].page_js_mb) MB" }
+else { Write-Host "FAIL Memory is recorded: $($rows.Count) rows, $($withPage.Count) with page values"; if ($code -eq 0) { $code = 1 } }
 
 $reportFile = Join-Path $Out 'report.json'
 if (Test-Path -LiteralPath $reportFile) {

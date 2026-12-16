@@ -577,6 +577,16 @@
         cursorIdle();
         break;
       case 'stop': stopAll(true); break;
+      case 'memory': {   // for memory.csv: what the player is doing
+        var r = { t: 'memory', engine: cur ? cur.engine || '' : '', frames: D.frames || 0 };
+        if (cur && video && cur.engine && cur.engine !== 'vlc') {
+          var b = video.buffered, total = 0, ahead = 0, at = video.currentTime;
+          for (var i = 0; i < b.length; i++) { total += b.end(i) - b.start(i); if (b.end(i) > at) ahead += b.end(i) - Math.max(b.start(i), at); }
+          r.pos = Math.round(at); r.buf = Math.round(total); r.ahead = Math.round(ahead);
+        } else if (cur) r.pos = Math.round(positionMs() / 1000);
+        post(r);
+        break;
+      }
       case 'key': appKey(m.code); break;
     }
   });

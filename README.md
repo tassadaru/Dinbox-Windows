@@ -82,6 +82,8 @@ All in `%LOCALAPPDATA%\DinboxWindows`:
 * `portal-settings.json`: what the portal saves on the "box" (its SettingsSet/SettingsGet).
 * `dinbox.log` (and `dinbox.old.log`): what happened, for troubleshooting. It never holds the portal's saved
   settings (account, password) or the streams' access codes, so it's safe to attach to an issue.
+* `memory.csv`: memory use every 15 seconds (Dinbox.exe with VLC, the browser's processes, the portal page's
+  JavaScript heap and DOM, the player's position and buffer), to spot leaks.
 * `webview2-…\`, `vlc-3.0.24-…\`: parts unpacked from `Dinbox.exe` on first use.
 * `THIRD-PARTY-NOTICES.txt`: the licences of the built-in software.
 

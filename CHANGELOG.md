@@ -10,7 +10,8 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
-| 0.2.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă, în test / latest, in testing** |
+| 0.2.3-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | inclusă în 0.2.4-beta / included in 0.2.4-beta |
 | 0.2.2-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | filmele porneau întinse; jurnalul conținea parola / VOD started stretched; the log held the password |
 | 0.2.1-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | portalul nu se mărea cu fereastra / the portal didn't grow with the window |
 | 0.2.0-beta | 15 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | verificarea portalului se reîncărca la nesfârșit; folosește 0.2.1-beta / the portal's check kept reloading; use 0.2.1-beta |
@@ -25,6 +26,22 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 Ghid de instalare și probleme / Install and troubleshooting guide: [Română](INSTALL.md) ·
 [English](INSTALL.en.md)
+
+---
+
+## 0.2.4-beta
+
+**Română**
+
+* **Dinbox își notează consumul de memorie** la fiecare 15 secunde în `memory.csv` (în dosarul
+  `%LOCALAPPDATA%\DinboxWindows`): Dinbox.exe (cu VLC), procesele browserului, pagina portalului și ce face
+  playerul. Ajută la găsirea „scurgerilor de memorie” (memorie care tot crește în timpul unui film).
+
+**English**
+
+* **Dinbox records its memory use** every 15 seconds in `memory.csv` (in the `%LOCALAPPDATA%\DinboxWindows`
+  folder): Dinbox.exe (with VLC), the browser's processes, the portal page and what the player is doing. It
+  helps find memory leaks (memory that keeps growing during a film).
 
 ---
 

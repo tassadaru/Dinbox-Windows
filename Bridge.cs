@@ -22,6 +22,7 @@ class Bridge {
  Task vlcUnpack;
  internal string Player;
  internal int Volume;
+ internal bool PageReady;   // shim.js runs in the current page (never on a site's check page)
 
  internal Bridge(MainForm form,CoreWebView2Environment env){
    this.form=form;
@@ -75,6 +76,7 @@ class Bridge {
  void Handle(Dictionary<string,object> m){
    switch(S(m,"t")){
      case "hello":
+       PageReady=true;
        Log("page ready: "+S(m,"url")+(S(m,"hls")=="True"?"":" (hls.js missing)")+(S(m,"mpegts")=="True"?"":" (mpegts.js missing)"));
        SendPrefs();
        break;
@@ -97,6 +99,7 @@ class Bridge {
      case "playing": Log("playing with "+S(m,"engine")+": "+Program.SafeUrl(S(m,"url"))); break;
      case "failed": Log("couldn't play "+Program.SafeUrl(S(m,"url"))+": "+S(m,"reason")); break;
      case "selftest": form.SelfTestMessage(m); break;
+     case "memory": if(form.Memory!=null)form.Memory.PlayerState(m); break;
    }
  }
 

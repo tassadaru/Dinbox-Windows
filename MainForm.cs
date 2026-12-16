@@ -20,6 +20,7 @@ class MainForm : Form {
  internal Bridge Bridge;
  internal string UserAgent;   // Android-style, for the stream servers (VLC and the relay); the portal page keeps the browser's own
  internal Relay Relay;
+ internal MemoryLog Memory;
  readonly WebView2 web=new WebView2();
  readonly Label status=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Color.Gainsboro,BackColor=Color.Black,Font=new Font("Segoe UI",14),Text="Dinbox"};
  readonly string portalUrl;
@@ -58,7 +59,7 @@ class MainForm : Form {
    DpiChanged+=delegate{LayoutPage();};
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
    if(saved.Success)design=new Size(int.Parse(saved.Groups[1].Value),int.Parse(saved.Groups[2].Value));
-   FormClosing+=delegate{if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
+   FormClosing+=delegate{if(Memory!=null)Memory.Dispose();if(Bridge!=null)Bridge.Shutdown();if(Relay!=null)Relay.Dispose();};
  }
 
  static void Log(string s){Program.Log(s);}
@@ -99,6 +100,7 @@ class MainForm : Form {
      Core=web.CoreWebView2;
      LayoutPage();
      Bridge=new Bridge(this,env);
+     Memory=new MemoryLog(this,env);
      string chrome=Regex.Match(env.BrowserVersionString??"","^\\d+").Value;
      if(chrome.Length==0)chrome="130";
      UserAgent=Program.Setting("useragent")??("Mozilla/5.0 (Linux; Android 11; DinboxWindows Build/RQ3A.211001.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/"+chrome+".0.0.0 Safari/537.36");
@@ -163,6 +165,7 @@ class MainForm : Form {
  }
 
  void OnNavigationStarting(object sender,CoreWebView2NavigationStartingEventArgs e){
+   if(Bridge!=null)Bridge.PageReady=false;
    Uri u;
    if(selfTest||!Uri.TryCreate(e.Uri,UriKind.Absolute,out u))return;
    if(u.Scheme=="about"||u.Scheme=="data")return;
