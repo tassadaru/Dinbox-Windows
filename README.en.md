@@ -10,7 +10,7 @@ follow the [step-by-step guide](INSTALL.en.md). Dinbox updates itself from then 
 <!-- download:end -->
 
 **Install and troubleshooting:** [English](INSTALL.en.md) · [Română](INSTALL.md)  
-**What's new:** [CHANGELOG.md](CHANGELOG.md)
+**What's new:** [version history](#version-history)
 
 One file, `Dinbox.exe`, for watching Dinbox on a Windows PC: the **same Dinbox portal and account as on
 the TV box**, full screen on the PC. Nothing else to install: no Android emulator, no VLC.
@@ -69,6 +69,53 @@ If nothing is playing, Dinbox asks whether to restart into it now; otherwise, or
 when you close Dinbox. **F12 → Check for updates** looks right away; **F12 → Update automatically** turns the
 automatic checks off. If `Dinbox.exe` sits in a folder that needs administrator rights, Windows asks for
 permission once.
+
+## Version history
+
+Newest first. Each version holds everything in the ones below it. Details of every test version:
+[CHANGELOG.md](CHANGELOG.md).
+
+<a name="v0.3.3"></a>
+### 0.3.3-beta (latest): the mouse wheel scrolls the titles
+
+* **The wheel scrolls the part under the pointer.** In films (VOD), the wheel only changed the selection in the
+  menu on the left, even with the mouse over the titles. It now scrolls the titles (or whatever part is under
+  the pointer).
+
+<a name="v0.3.2"></a>
+### 0.3.2-beta: encrypted data, IPv4 only, the update shows
+
+* **Saved data is encrypted** with Windows' data protection (DPAPI) for your Windows user: the account and
+  password the portal saves can't be read from a copy of the folder, on another PC or by another user. The old
+  plain file is moved in once and then deleted.
+* **IPv4 only.** Over IPv6, Dinbox sometimes had big problems. Everything (the portal, Cloudflare's check,
+  streams, updates, VLC) now goes over IPv4 only.
+* **The update shows from the start:** a note appears as soon as a new version is found, and a cut-short
+  download carries on where it stopped.
+
+<a name="v0.3.1"></a>
+### 0.3.1-beta: name and version under the ID, updates no longer go unnoticed
+
+* **"Dinbox for Windows" and its version** show on the start screen, under the account number.
+* **The update shows even when a channel starts right away:** a note over the picture, and the question once
+  you stop watching.
+
+<a name="v0.3.0"></a>
+### 0.3.0-beta: the first public release of the new Dinbox for Windows
+
+* **The Dinbox portal right in a Windows window** (Microsoft Edge WebView2), no Android emulator, with the same
+  account as on the TV box. It replaces 0.1.0-beta.
+* **The browser player** for most channels and **VLC built in** for the rest, chosen by itself.
+* **Smooth motion:** the screen switches to the film's rate when it offers it; on a 60 Hz-only monitor, Dinbox
+  mixes frames so motion moves at an even pace. Video is decoded on the graphics card.
+* **No more "The authorization key has expired":** Cloudflare's check renews itself in the background.
+* **Films resume where you left off;** the film's clock and bar run to the end.
+* **Mouse:** click = select, right click = Back, ✕ over the film = Back. The keyboard is the remote.
+* **Updates itself** from the Releases page.
+
+### 0.1.0-beta: the first version (with an Android emulator)
+
+* Dinbox ran in an Android emulator on Windows. Replaced by 0.3.0-beta.
 
 ## Requirements
 

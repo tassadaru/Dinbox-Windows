@@ -10,7 +10,7 @@ urmează [ghidul pas cu pas](INSTALL.md). Dinbox se actualizează singur de acol
 <!-- download:end -->
 
 **Instalare și probleme:** [Română](INSTALL.md) · [English](INSTALL.en.md)  
-**Ce e nou:** [CHANGELOG.md](CHANGELOG.md)
+**Ce e nou:** [istoricul versiunilor](#istoricul-versiunilor)
 
 Un singur fișier, `Dinbox.exe`, ca să te uiți la Dinbox pe un PC cu Windows: **același portal Dinbox și
 același cont ca pe TV box**, pe tot ecranul PC-ului. Nu mai instalezi nimic: nici emulator Android, nici VLC.
@@ -69,6 +69,52 @@ numele produsului). Dacă nu rulează nimic, Dinbox te întreabă dacă vrei să
 sau dacă spui nu, se instalează când închizi Dinbox. **F12 → Check for updates** caută imediat;
 **F12 → Update automatically** oprește căutarea automată. Dacă `Dinbox.exe` stă într-un dosar care cere
 drepturi de administrator, Windows cere o dată permisiunea.
+
+## Istoricul versiunilor
+
+De la cea mai nouă la cea mai veche. Fiecare versiune conține tot ce au cele de sub ea. Detalii pentru
+fiecare versiune de test: [CHANGELOG.md](CHANGELOG.md).
+
+<a name="v0.3.3"></a>
+### 0.3.3-beta (cea mai nouă): rotița mouse-ului derulează titlurile
+
+* **Rotița derulează partea de sub cursor.** La filme (VOD), rotița schimba doar selecția din meniul din
+  stânga, chiar cu mouse-ul deasupra titlurilor. Acum derulează titlurile (sau orice parte e sub cursor).
+
+<a name="v0.3.2"></a>
+### 0.3.2-beta: date criptate, doar IPv4, actualizarea se vede
+
+* **Datele salvate sunt criptate** cu protecția datelor din Windows (DPAPI), pentru utilizatorul tău de
+  Windows: contul și parola salvate de portal nu se pot citi dintr-o copie a dosarului, pe alt PC sau de alt
+  utilizator. Fișierul vechi, necriptat, e mutat o dată și apoi șters.
+* **Doar IPv4.** Peste IPv6, Dinbox avea uneori probleme mari. Acum totul (portalul, verificarea Cloudflare,
+  fluxurile, actualizările, VLC) merge doar prin IPv4.
+* **Actualizarea se vede de la început:** o notă apare imediat ce e găsită o versiune nouă, iar o descărcare
+  întreruptă continuă de unde a rămas.
+
+<a name="v0.3.1"></a>
+### 0.3.1-beta: numele și versiunea sub ID, actualizarea nu mai trece neobservată
+
+* **„Dinbox for Windows” și versiunea** apar pe ecranul de start, sub numărul contului.
+* **Actualizarea se vede și când pornește direct un canal:** o notă peste imagine, iar întrebarea vine când te
+  oprești din privit.
+
+<a name="v0.3.0"></a>
+### 0.3.0-beta: prima versiune publică a noului Dinbox pentru Windows
+
+* **Portalul Dinbox direct într-o fereastră Windows** (Microsoft Edge WebView2), fără emulator Android, cu
+  același cont ca pe TV box. Înlocuiește 0.1.0-beta.
+* **Playerul browserului** pentru majoritatea canalelor și **VLC inclus** pentru restul, ales singur.
+* **Mișcare fluentă:** ecranul trece pe frecvența filmului când o are; pe un monitor doar de 60 Hz, Dinbox
+  amestecă cadrele ca mișcarea să meargă în ritm egal. Decodare video pe placa video.
+* **Fără „The authorization key has expired”:** verificarea Cloudflare se reface singură în fundal.
+* **Filmele reiau de unde ai rămas;** ceasul și bara filmului merg până la capăt.
+* **Mouse:** clic = alege, clic dreapta = Înapoi, ✕ peste film = Înapoi. Tastatura e telecomanda.
+* **Se actualizează singur** din pagina Releases.
+
+### 0.1.0-beta: prima versiune (cu emulator Android)
+
+* Dinbox rula într-un emulator Android pe Windows. Înlocuită de 0.3.0-beta.
 
 ## Ce îți trebuie
 
