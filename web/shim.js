@@ -319,7 +319,8 @@
     hls.on(Hls.Events.LEVEL_LOADED, function (ev, d) {
       if (my.windowLogged || !d || !d.details || !d.details.live) return;
       my.windowLogged = true;
-      log('live playlist: ' + Math.round(d.details.totalduration) + ' s of pieces of ' + d.details.targetduration + ' s; playing about ' + Math.round(5 * d.details.targetduration) + ' s behind live');
+      var behind = Math.min(5 * d.details.targetduration, d.details.totalduration);   // the provider's list may hold less
+      log('live playlist: ' + Math.round(d.details.totalduration) + ' s of pieces of ' + d.details.targetduration + ' s; playing about ' + Math.round(behind) + ' s behind live');
     });
     hls.on(Hls.Events.ERROR, function (ev, d) {
       if (cur !== my || !d || !d.fatal) return;
