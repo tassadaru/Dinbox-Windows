@@ -246,7 +246,9 @@
   }
 
   function load(url) {
-    stopAll(false);
+    clearTimeout(pictureTimer);   // a picture kept by a stop just before (the portal stops, then loads the next channel)
+    if (cur && cur.started && cur.engine && cur.engine !== 'vlc') keepPicture('channel change');
+    stopAll(false, true);
     url = url == null ? '' : String(url);
     if (!url) return;
     newStream();
@@ -333,14 +335,25 @@
   function startHls(my) {
     // A bigger cushion against a slow route (a VPN): up to 60 s of video ahead, and live channels play about
     // 30 s behind live (5 pieces of 6 s) instead of 18 s, so a slow minute empties the cushion, not the screen.
+    // The reserve (see reserveTick): live channels may fall up to about 65 s behind live, so the buffer may hold
+    // 90 s (and enough bytes for 4K). While the provider cuts the stream (HTTP 402, 25-55 s every 2 hours), the
+    // playlist and pieces are asked again for as long as the reserve lasts, instead of failing at once.
+    var cutRetry = { maxNumRetry: 200, retryDelayMs: 1000, maxRetryDelayMs: 2000, backoff: 'linear', shouldRetry: function (rcfg, count, timeout, resp) { return cutShouldRetry(my, count, timeout, resp); } };
+    var policy = function (ttfb, load) { return { default: { maxTimeToFirstByteMs: ttfb, maxLoadTimeMs: load, timeoutRetry: cutRetry, errorRetry: cutRetry } }; };
+    var Base = Hls.DefaultConfig.loader;
+    // playlists go to the fresh link's token once the reconnect code found one during a cut (the buffer stays)
+    var TokenLoader = class extends Base { load(context, config, callbacks) { context.url = swapToken(my, context.url); return super.load(context, config, callbacks); } };
     var hls = new Hls({
-      enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 60, maxMaxBufferLength: 120,
-      liveSyncDurationCount: 5, liveDurationInfinity: true, capLevelToPlayerSize: false,
+      enableWorker: true, lowLatencyMode: false, backBufferLength: 30, maxBufferLength: 90, maxMaxBufferLength: 120, maxBufferSize: 400 * 1000 * 1000,
+      liveSyncDurationCount: 5, liveDurationInfinity: true, capLevelToPlayerSize: false, maxLiveSyncPlaybackRate: 1,
       abrEwmaDefaultEstimate: speed.bps ? speed.bps * 0.8 : 5e6,
-      manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 3, fragLoadingMaxRetry: 6, fragLoadingRetryDelay: 500, startFragPrefetch: true
+      manifestLoadingMaxRetry: 2, startFragPrefetch: true, pLoader: TokenLoader,
+      playlistLoadPolicy: policy(10000, 20000), fragLoadPolicy: policy(10000, 120000)
     });
     my.hls = hls;
     hls.on(Hls.Events.LEVEL_LOADED, function (ev, d) {
+      if (cur === my && my.cut) cutOver(my);
+      if (d && d.details) my.live = !!d.details.live;
       if (my.windowLogged || !d || !d.details || !d.details.live) return;
       my.windowLogged = true;
       var behind = Math.min(5 * d.details.targetduration, d.details.totalduration);   // the provider's list may hold less
@@ -383,7 +396,17 @@
       statsSwitch(my.levelShown === undefined ? null : hls.levels[my.levelShown], hls.levels[d.level]);
       my.levelShown = d.level;
     });
-    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
+    hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, function () {
+      if (cur !== my) return;
+      // after a reconnect, the sound language chosen before
+      if (my.audioPick) {
+        var tracks = hls.audioTracks || [], want = my.audioPick, at = -1;
+        tracks.forEach(function (t, i) { if (at < 0 && (t.name || '') === want.name && (t.lang || '') === want.lang) at = i; });
+        if (at < 0) tracks.forEach(function (t, i) { if (at < 0 && want.lang && t.lang === want.lang) at = i; });
+        if (at >= 0 && hls.audioTrack !== at) { hls.audioTrack = at; log('sound: kept the chosen language (' + (want.lang || want.name) + ')'); }
+      }
+      if (my.started) reportTracksSoon();
+    });
     hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, function () { if (cur === my && my.started) reportTracksSoon(); });
     showEl('video');
     my.src = relay(my.url);
@@ -712,6 +735,8 @@
     rcStallClear();
     if (!my.started) {
       my.started = true; my.buffering = false; errorRun = 0;
+      clearTimeout(pictureTimer);
+      setTimeout(function () { if (cur === my) dropPicture(); }, 300);   // the new channel's picture is drawn by then
       my.dur = Math.max(0, Math.round(durationSeconds || 0));
       log('playing (' + my.engine + ')' + (my.dur ? ', ' + my.dur + ' s' : ''));
       fire('onVideoBufferingEnd');
@@ -748,8 +773,16 @@
     post({ t: 'failed', url: my && safeUrl(my.url), reason: String(reason) });
   }
 
-  function stopAll(report) {
+  var pictureTimer = 0;
+  function stopAll(report, keep) {
     var my = cur;
+    // the last picture stays on screen while the next channel starts, instead of black; a plain stop lets go of
+    // it after 1.5 s unless a channel follows
+    if (!keep) {
+      clearTimeout(pictureTimer);
+      if (report && my && my.started && my.engine && my.engine !== 'vlc' && !my.dur) { keepPicture('stop'); pictureTimer = setTimeout(dropPicture, 1500); }
+      else if (!rc.active) dropPicture();
+    }
     if (rc.active || rc.stalled) rcCancel(report ? 'stopped' : 'another channel');
     if (my) lastPositionMs = positionMs();
     cur = null;
@@ -818,7 +851,11 @@
   function selectAudio(i) {
     if (!cur || !isFinite(i)) return;
     if (cur.engine === 'vlc') post({ t: 'vlc', a: 'audio', id: i });
-    else if (cur.hls) cur.hls.audioTrack = i;
+    else if (cur.hls) {
+      cur.hls.audioTrack = i;
+      var t = (cur.hls.audioTracks || [])[i];
+      if (t) cur.audioPick = { name: t.name || '', lang: t.lang || '' };   // kept through reconnects
+    }
   }
   function selectSubs(i) {
     if (!cur || !isFinite(i)) return;
@@ -1180,6 +1217,7 @@
       for (var i = 0; i < b.length; i++) if (b.end(i) > at) ahead += b.end(i) - Math.max(b.start(i), at);
       var q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
       L.push('Buffer   ' + ahead.toFixed(1) + ' s' + (q ? '  ·  dropped ' + q.droppedVideoFrames + ' of ' + q.totalVideoFrames : ''));
+      if (my.live && my.engine === 'hls') L.push('Reserve  ' + (my.cut ? 'cut: playing from it (' + Math.round((Date.now() - my.cut.t0) / 1000) + ' s)' : video.playbackRate < 1 ? 'building up to ' + RESERVE_FULL + ' s (1% slower)' : 'full'));
     } else {
       L.push('Player   VLC' + (fb && fb.w ? '  ·  ' + fb.w + 'x' + fb.h : ''));
     }
@@ -1240,7 +1278,8 @@
   }
   // the last picture, kept on screen over the video while it reconnects (the player itself goes black)
   var stillEl = null;
-  function keepPicture() {
+  function keepPicture(why) {
+    why = why || 'reconnect';
     try {
       if (!video || !inner || !video.videoWidth) return;
       var w = Math.min(1920, video.videoWidth), h = Math.round(video.videoHeight * w / video.videoWidth);
@@ -1256,19 +1295,20 @@
         var i = ((Math.floor((y + 0.5) * h / 6) * w) + Math.floor((x + 0.5) * w / 8)) * 4;
         max = Math.max(max, (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10);
       }
-      if (max < 16) { log('reconnect: the picture was already black, nothing to keep'); return; }
+      if (max < 16) { if (why === 'reconnect') log('reconnect: the picture was already black, nothing to keep'); return; }
       css(stillEl, { 'object-fit': video.style.objectFit || 'contain', display: 'block' });
       inner.appendChild(stillEl);
-      log('reconnect: last picture kept on screen (' + w + 'x' + h + ')');
+      log(why + ': last picture kept on screen (' + w + 'x' + h + ')');
     } catch (e) { log('reconnect: picture copy failed: ' + e); }
   }
   function dropPicture() { if (stillEl) css(stillEl, { display: 'none' }); }
   function rcStart(my, kind, code) {
     rcStallClear();
     keepPicture();
+    my.cut = null;
     rc.active = true; rc.my = my; rc.kind = kind; rc.code = code; rc.tries = 0; rc.t0 = Date.now(); rc.tryFailed = false;
     rc.resumeAt = my.dur > 0 ? positionMs() / 1000 : 0;   // a film carries on where it stopped
-    log('reconnect: the picture stopped (' + (kind === PROVIDER ? 'the provider answered HTTP ' + code : kind === CONNECTION ? 'connection lost' : 'stuck for 6 s') +
+    log('reconnect: the picture stopped (' + (kind === PROVIDER ? 'the provider answered HTTP ' + code : kind === CONNECTION ? 'connection lost' : 'stuck for 5 s') +
         ') - a fresh link now, then after each failed try, for ' + RC_MAX_MS / 1000 + ' s');
     clearInterval(rc.tick);
     rc.tick = setInterval(rcTick, 1000);
@@ -1284,6 +1324,7 @@
       if (!rc.active || cur !== my || rc.tries !== tryNo) return;
       destroyWeb(my);
       my.url = u || my.url;
+      my.token = null;
       my.buffering = true;
       log('reconnect: try ' + tryNo + '/' + RC_TRIES + ' - ' + (u ? 'opening the fresh link' : 'opening the same link again'));
       try {
@@ -1358,12 +1399,77 @@
       showNote('Imaginea s-a oprit: transmisia întârzie.\nAștept semnalul…\n\nThe picture paused: the broadcast is delayed.\nWaiting for the signal…', 0);
       log('reconnect: buffering for 2 s, waiting');
     }, 2000);
-    rc.stuck = setTimeout(function () { if (cur === my && my.buffering && !rc.active) rcStart(my, STUCK, 0); }, 6000);
+    rc.stuck = setTimeout(function () { if (cur === my && my.buffering && !rc.active) rcStart(my, STUCK, 0); }, 5000);
   }
   function rcStallClear() {
     clearTimeout(rc.stallNote); clearTimeout(rc.stuck);
     if (rc.stalled) { rc.stalled = false; if (!rc.active) hideNote(); }
   }
+  // ------------------------------------------------------------------ the reserve: hiding the provider's cuts
+  // Every 2 hours the provider stops each channel for 25-55 s (the playlist answers HTTP 402). Live channels
+  // start about 20 s behind live and play 1% slower until about 65 s of video are ready ahead (full after about
+  // 75 minutes on a channel); a cut is then played through from the reserve, with a jump of the missing seconds
+  // when the broadcast comes back. Changing channel starts it again. A picture that stands still for 5 s with
+  // video ready restarts the channel.
+  var RESERVE_FULL = 65, RESERVE_SLOW = 0.99;
+  function bufferedAhead() {
+    if (!video || !video.buffered) return 0;
+    var b = video.buffered, at = video.currentTime, ahead = 0;
+    for (var i = 0; i < b.length; i++) if (b.end(i) > at && b.start(i) <= at + 1) ahead = b.end(i) - at;
+    return ahead;
+  }
+  function cutShouldRetry(my, count, timeout, resp) {
+    if (cur !== my) return false;
+    var code = resp && resp.code || 0, ahead = bufferedAhead();
+    if (code === 401 || code === 403 || code === 404 || code === 410) return count < 1 && !my.started;   // a dead link: a fresh one (reconnect)
+    if (!my.started || !my.live) return count < 3;   // as before
+    if (ahead < 1.5) { if (my.cut) log('cut: the reserve ran out after ' + Math.round((Date.now() - my.cut.t0) / 1000) + ' s - reconnecting'); return false; }
+    if (!my.cut) {
+      my.cut = { t0: Date.now(), ahead0: ahead, code: code, fresh: 0 };
+      log('cut: the provider answered ' + (code ? 'HTTP ' + code : timeout ? 'nothing (timeout)' : 'with an error') + ' - playing from the reserve (' + ahead.toFixed(0) + ' s ready)');
+    }
+    // after 15 s, and then every 20 s, a fresh link in the background: the playlists switch to its token
+    var gone = Date.now() - my.cut.t0;
+    if (gone > 15000 && Date.now() - my.cut.fresh > 20000) {
+      my.cut.fresh = Date.now();
+      rcFreshLink(my.url, function (u) { if (cur === my && u && u !== my.url) { my.token = u; log('cut: playlists move to the fresh link'); } });
+    }
+    return true;
+  }
+  function cutOver(my) {
+    var c = my.cut; my.cut = null;
+    log('cut: the broadcast is back after ' + Math.round((Date.now() - c.t0) / 1000) + ' s; the reserve went from ' + c.ahead0.toFixed(0) + ' s to ' + bufferedAhead().toFixed(0) + ' s, and the picture never stopped');
+  }
+  // a playlist address with the fresh link's token (same server and folder), relayed or not
+  function swapToken(my, url) {
+    if (!my || !my.token) return url;
+    try {
+      var rel = prefs.relay && url.indexOf(prefs.relay) === 0, orig = url;
+      if (rel) { var b = url.substring(prefs.relay.length).split('/')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; orig = decodeURIComponent(escape(atob(b))); }
+      var o = new URL(orig), f = new URL(my.token);
+      if (o.host !== f.host || !f.search) return url;
+      o.search = f.search;
+      return rel ? relay(o.href) : o.href;
+    } catch (e) { return url; }
+  }
+  var reserve = { lastPos: -1, sameFor: 0, rate: 1 };
+  function reserveTick() {
+    var my = cur;
+    if (!my || my.engine !== 'hls' || !my.started || !video) { reserve.lastPos = -1; reserve.sameFor = 0; return; }
+    var ahead = bufferedAhead(), rate = 1;
+    if (my.live && !video.paused && !my.cut && !rc.active && !my.buffering && ahead < RESERVE_FULL - (reserve.rate < 1 ? 0 : 3)) rate = RESERVE_SLOW;
+    if (video.playbackRate !== rate) { try { video.playbackRate = rate; } catch (e) { } }
+    if (rate !== reserve.rate) { reserve.rate = rate; log(rate < 1 ? 'reserve: ' + ahead.toFixed(0) + ' s ready, building it up to ' + RESERVE_FULL + ' s (1% slower)' : 'reserve: ' + ahead.toFixed(0) + ' s ready' + (ahead >= RESERVE_FULL - 3 ? ', full: normal speed' : ', normal speed')); }
+    my.reserve = ahead;
+    // a picture that stands still with video ready (no 'waiting' from the browser): the channel restarts
+    var pos = video.currentTime;
+    if (!video.paused && !rc.active && !my.buffering && ahead > 1 && reserve.lastPos >= 0 && Math.abs(pos - reserve.lastPos) < 0.01) reserve.sameFor++; else reserve.sameFor = 0;
+    reserve.lastPos = pos;
+    if (reserve.sameFor >= 5) { reserve.sameFor = 0; log('the picture stood still for 5 s with ' + ahead.toFixed(0) + ' s ready - restarting the channel'); rcStart(my, STUCK, 0); }
+  }
+  setInterval(reserveTick, 1000);
+  D.reserveState = function () { return { ahead: bufferedAhead(), rate: video ? video.playbackRate : 1, cut: !!(cur && cur.cut), live: !!(cur && cur.live) }; };
+
   // for the self-test: the playing stream breaks off as if the connection dropped
   D.simulateStreamLoss = function () { if (cur) webFail('simulated: connection lost'); };
   D.reconnectState = function () { return { active: rc.active, tries: rc.tries, kind: rc.kind, note: D.noteText(), url: cur ? cur.url : '' }; };

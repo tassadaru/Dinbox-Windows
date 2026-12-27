@@ -50,6 +50,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Length', str(len(page)))
             self.end_headers()
             return self.wfile.write(page)
+        # A live channel: a sliding playlist of 2 s pieces (8 in the list) that starts at the first request, with the
+        # provider's cut played 14-20 s later (the playlist answers HTTP 402, as the provider every 2 hours).
+        if path == '/media/live/index.m3u8':
+            import time
+            now = time.time()
+            if getattr(Handler, 'live0', None) is None: Handler.live0 = now
+            t = now - Handler.live0
+            if 14 <= t < 20:
+                return self.send_body(402, b'Payment Required', 'text/plain')
+            n = min(30, int(t / 2) + 8)
+            lines = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:2', '#EXT-X-MEDIA-SEQUENCE:%d' % (n - 8)]
+            for i in range(n - 8, n):
+                lines += ['#EXTINF:2.000,', 's%03d.ts' % i]
+            return self.send_body(200, ('\n'.join(lines) + '\n').encode(), 'application/vnd.apple.mpegurl')
         if path.startswith('/media/'):   # who asked for the video: the browser, the relay or VLC
             with open(os.path.join(root, 'media-requests.txt'), 'a', encoding='utf-8') as f:
                 f.write((self.headers.get('User-Agent') or '') + '\n')

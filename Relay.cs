@@ -242,11 +242,11 @@ sealed class Relay : IDisposable {
  // order as they arrive. (A server that ignores ranges answers 200 to the first ask: then it comes in one go.)
  // A part that fails is asked again, up to 3 times.
  const long Chunk=131072;   // 128 KB: small parts, so even an HD piece (2 MB) splits into 16
- const int MinStreams=2,MaxStreams=32,Ahead=2;
+ const int MinStreams=4,MaxStreams=32,StartStreams=8,Ahead=2;
  // How many connections at once: adapted per server from how fast the last pieces came (a piece should come in
  // at most half its playing time; much faster than that, fewer connections are enough).
  readonly Dictionary<string,int> streamsOf=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
- int StreamsFor(Uri u){lock(streamsOf){int n;return streamsOf.TryGetValue(u.Host,out n)?n:6;}}
+ int StreamsFor(Uri u){lock(streamsOf){int n;return streamsOf.TryGetValue(u.Host,out n)?n:StartStreams;}}
  void Adapt(Uri u,long bytes,double seconds){
    if(bytes<=0||seconds<=0)return;
    Report(u,bytes,seconds);
@@ -256,8 +256,10 @@ sealed class Relay : IDisposable {
    double ratio=seg.Duration/seconds;   // how many times faster than it plays
    lock(streamsOf){
      int n;
-     if(!streamsOf.TryGetValue(u.Host,out n))n=6;
-     int m=ratio<2?Math.Min(MaxStreams,n+2):ratio>6?Math.Max(MinStreams,n-1):n;
+     if(!streamsOf.TryGetValue(u.Host,out n))n=StartStreams;
+     // a slow patch: climb fast (+8 when a piece took most of its playing time, +4 under half); a fast one: let go
+     // slowly (-1, only when pieces come over 10 times faster than they play, never under 4)
+     int m=ratio<1.25?Math.Min(MaxStreams,n+8):ratio<2?Math.Min(MaxStreams,n+4):ratio>10?Math.Max(MinStreams,n-1):n;
      if(m!=n){streamsOf[u.Host]=m;Log("relay: "+u.Host+": "+m+" connections at once (a "+seg.Duration.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+" s piece came in "+seconds.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" s)");}
    }
  }

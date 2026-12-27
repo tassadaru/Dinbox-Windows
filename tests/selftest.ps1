@@ -35,6 +35,11 @@ foreach ($j in $jobs) {
 # a stream with two qualities (180p and 720p), as a multi-quality channel
 New-Item -ItemType Directory -Path (Join-Path $media 'abr') -Force | Out-Null
 Push-Location $media
+# a live channel's pieces: 60 s in 2 s pieces (tests\serve.py serves them as a sliding live playlist)
+New-Item -ItemType Directory -Path (Join-Path $media 'live') -Force | Out-Null
+Push-Location $media
+try { & ffmpeg -v error -y @('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=660:sample_rate=48000', '-t', '60', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '50', '-keyint_min', '50', '-sc_threshold', '0', '-c:a', 'aac', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod', '-hls_segment_filename', 'live/s%03d.ts', 'live/all.m3u8') } finally { Pop-Location }
+if ($LASTEXITCODE) { throw "ffmpeg couldn't make the live pieces" }
 try { & ffmpeg -v error -y @('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '12', '-filter_complex', '[0:v]split=2[a][b];[a]scale=320:180[lo];[b]scale=1280:720[hi]', '-map', '[lo]', '-map', '1:a', '-map', '[hi]', '-map', '1:a', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '25', '-b:v:0', '300k', '-b:v:1', '2500k', '-c:a', 'aac', '-f', 'hls', '-hls_time', '2', '-hls_playlist_type', 'vod', '-master_pl_name', 'master.m3u8', '-hls_segment_filename', 'abr/v%v_%03d.ts', '-var_stream_map', 'v:0,a:0 v:1,a:1', 'abr/v%v.m3u8') } finally { Pop-Location }
 if ($LASTEXITCODE) { throw "ffmpeg couldn't make the two-quality stream" }
 

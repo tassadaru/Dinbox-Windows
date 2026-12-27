@@ -305,6 +305,32 @@ async function run() {
     if (!(video().currentTime > p0)) throw new Error('not playing after the reconnect');
     return 'reconnected after ' + s.tries + ' try' + (fresh ? ', with a fresh link (' + after.url.replace(/^.*\?/, '?') + ')' : ', same link reopened');
   });
+  await test('The provider cuts a live channel (HTTP 402 for 6 s): played through from the reserve (as Dinbox Reborn fix13)', async function () {
+    var t0 = Date.now();
+    AndroidApp.CallSub('VideoLoadChannel', true, media + 'live/index.m3u8');
+    await waitFor(function () { return since(t0, 'onVideoStart').length; }, 45000, 'onVideoStart');
+    await sleep(2500);
+    var r0 = window.__dinbox.reserveState();
+    if (!r0.live || !(r0.rate < 1)) throw new Error('not building the reserve: ' + JSON.stringify(r0));
+    var sawCut = false, stopped = 0, last = video().currentTime, rcSeen = false;
+    // the playlist answers 402 from 14 to 20 s after it was first asked
+    while (Date.now() - t0 < 27000) {
+      await sleep(500);
+      var r = window.__dinbox.reserveState(), p = video().currentTime;
+      if (r.cut) sawCut = true;
+      if (window.__dinbox.reconnectState().active || window.__dinbox.noteText()) rcSeen = true;
+      if (p <= last + 0.05) stopped++; else stopped = 0;
+      if (stopped >= 4) throw new Error('the picture stopped during the cut at ' + p.toFixed(1) + ' s (' + JSON.stringify(r) + ')');
+      last = p;
+    }
+    await shot('provider-cut');
+    var r1 = window.__dinbox.reserveState(), errors = since(t0, 'onVideoError').length;
+    if (!sawCut) throw new Error('the cut was not noticed');
+    if (rcSeen) throw new Error('a reconnect or message showed during the cut');
+    if (r1.cut || errors) throw new Error('after the cut: ' + JSON.stringify(r1) + ', errors ' + errors);
+    AndroidApp.CallSub('VideoStop', false);
+    return 'the cut went by unseen; ' + r1.ahead.toFixed(0) + ' s ready afterwards, playing ' + r1.rate + 'x';
+  });
   await test('MPEG-TS in the browser player', function () { return play('mpegts', media + 'h264.ts', 'mpegts'); });
   await test('MPEG-2 falls back to VLC', function () { return play('vlc-fallback', media + 'mpeg2.ts', 'vlc', { timeout: 90000, shape: 16 / 9 }); });
   await test('Widescreen SD (720x576, 16:9) through VLC', function () { return play('vlc-sd', media + 'sd169.ts', 'vlc', { timeout: 60000, shape: 16 / 9 }); });
