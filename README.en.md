@@ -77,7 +77,7 @@ without a tag were internal tests, included in the next published one. All the d
 [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
-### 0.3.8-beta (in testing): the provider's cuts hidden, connections that climb faster
+### 0.3.8-beta (`v0.3.8b`, latest published): the provider's cuts hidden, connections that climb faster
 
 * **A reserve for the provider's cuts** (every 2 hours, 25–55 s): live channels slowly gather up to about 65 s
   of video (playing 1% slower while it grows) and play from it until the broadcast returns.
@@ -85,7 +85,7 @@ without a tag were internal tests, included in the next published one. All the d
   keeps the last picture instead of black.
 * Connections start at 8, climb by 4–8 on a slow patch and drop slowly, never under 4.
 
-### 0.3.7-beta (`v0.3.7b`, latest published): messages and reconnecting when the broadcast stops, the best quality, adaptive downloading
+### 0.3.7-beta (`v0.3.7b`): messages and reconnecting when the broadcast stops, the best quality, adaptive downloading
 
 * As in Dinbox Reborn fix12: the last picture stays on screen, a message in the middle says what happened and
   counts the tries, and Dinbox asks for a fresh link by itself, for at most a minute. *The broadcast is back*
