@@ -58,14 +58,14 @@ The long code it shows must match the **SHA-256** in the release notes.
 1. Double-click `Dinbox.exe`.
 2. If Windows says **"Windows protected your PC"**: click **More info**, then **Run anyway**. This happens
    once.
-3. Dinbox opens **full screen** with the Dinbox portal. **Sign in with your Dinbox account**, as on the TV
+3. Dinbox opens **in a window** with the Dinbox portal. **Sign in with your Dinbox account**, as on the TV
    box. Next time you're already signed in.
 4. A "Verify you are human" page may show for a few seconds: it's Cloudflare's protection of the portal's
    website, and it usually passes by itself. If it asks, tick the box. After that, Dinbox renews it by itself,
    in the background, every 30 minutes; there's nothing to do.
 
-For a window instead of full screen press **F11** (F11 again for full screen). Dinbox remembers how you
-left it. The portal grows with the window; if the window isn't TV-shaped (16:9), black bars stay at the
+For full screen press **F11** (F11 again for a window). Dinbox always starts in a window; to start full
+screen, add `--fullscreen` to the shortcut. The portal grows with the window; if the window isn't TV-shaped (16:9), black bars stay at the
 edges.
 
 ## 4. Using Dinbox

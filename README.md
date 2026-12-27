@@ -13,7 +13,7 @@ urmează [ghidul pas cu pas](INSTALL.md). Dinbox se actualizează singur de acol
 **Ce e nou:** [istoricul versiunilor](#istoricul-versiunilor)
 
 Un singur fișier, `Dinbox.exe`, ca să te uiți la Dinbox pe un PC cu Windows: **același portal Dinbox și
-același cont ca pe TV box**, pe tot ecranul PC-ului. Nu mai instalezi nimic: nici emulator Android, nici VLC.
+același cont ca pe TV box**, într-o fereastră sau pe tot ecranul PC-ului (**F11**). Nu mai instalezi nimic: nici emulator Android, nici VLC.
 
 ## Cum funcționează
 
@@ -85,6 +85,7 @@ rămân descrise aici, dar nu mai sunt publicate.
 * Limba sunetului rămâne după o reconectare; o imagine blocată 5 s repornește canalul; la schimbarea canalului
   rămâne ultima imagine în loc de negru.
 * Conexiunile pornesc de la 8, urcă cu 4–8 la o porțiune lentă și scad încet, niciodată sub 4.
+* Pornește în fereastră (cel mult 90% din ecran), nu pe tot ecranul; **F11** sau `--fullscreen` pentru tot ecranul.
 
 ### 0.3.7-beta (`v0.3.7b`): mesaje și reconectare când transmisia se oprește, cea mai bună calitate, descărcare adaptivă
 
@@ -271,7 +272,8 @@ rămân descrise aici, dar nu mai sunt publicate.
 | Comanda | Ce face |
 | --- | --- |
 | `Dinbox.exe` | Deschide Dinbox (pe tot ecranul, dacă nu l-ai lăsat ultima dată în fereastră) |
-| `Dinbox.exe --windowed` | Deschide în fereastră |
+| `Dinbox.exe` | Deschide în fereastră (implicit) |
+| `Dinbox.exe --fullscreen` | Deschide pe tot ecranul |
 | `Dinbox.exe --player auto` / `web` / `vlc` | Alege playerul (se ține minte) |
 | `Dinbox.exe --debug` | Unelte de dezvoltator (Ctrl+Shift+I), o copie a scripturilor portalului în `portal-dump`, jurnal mai detaliat |
 | `Dinbox.exe --portal <adresă>` | Deschide altă adresă de portal (pentru teste) |

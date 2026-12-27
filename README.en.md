@@ -13,7 +13,7 @@ follow the [step-by-step guide](INSTALL.en.md). Dinbox updates itself from then 
 **What's new:** [version history](#version-history)
 
 One file, `Dinbox.exe`, for watching Dinbox on a Windows PC: the **same Dinbox portal and account as on
-the TV box**, full screen on the PC. Nothing else to install: no Android emulator, no VLC.
+the TV box**, in a window or full screen on the PC (**F11**). Nothing else to install: no Android emulator, no VLC.
 
 ## How it works
 
@@ -85,6 +85,7 @@ but no longer published.
 * The sound language stays after a reconnect; a picture stuck for 5 s restarts the channel; changing channel
   keeps the last picture instead of black.
 * Connections start at 8, climb by 4–8 on a slow patch and drop slowly, never under 4.
+* Starts in a window (at most 90% of the screen), not full screen; **F11** or `--fullscreen` for full screen.
 
 ### 0.3.7-beta (`v0.3.7b`): messages and reconnecting when the broadcast stops, the best quality, adaptive downloading
 
@@ -272,7 +273,8 @@ but no longer published.
 | Command | What it does |
 | --- | --- |
 | `Dinbox.exe` | Open Dinbox (full screen, unless it was in a window last time) |
-| `Dinbox.exe --windowed` | Open in a window |
+| `Dinbox.exe` | Open in a window (the default) |
+| `Dinbox.exe --fullscreen` | Open full screen |
 | `Dinbox.exe --player auto` / `web` / `vlc` | Choose the player (remembered) |
 | `Dinbox.exe --debug` | Developer tools (Ctrl+Shift+I), a copy of the portal's scripts in `portal-dump`, a longer log |
 | `Dinbox.exe --portal <address>` | Open another portal address (for testing) |

@@ -14,7 +14,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-// The Dinbox window: the portal in WebView2, full screen like a TV box (F11 switches), with a small menu (F12).
+// The Dinbox window: the portal in WebView2, in a window (F11: full screen like a TV box), with a small menu (F12).
 class MainForm : Form {
  internal int ExitCode;
  internal CoreWebView2 Core;
@@ -56,7 +56,9 @@ class MainForm : Form {
    Uri u;
    portalDomain=Uri.TryCreate(portalUrl,UriKind.Absolute,out u)?Domain(u.Host):"";
    Load+=async delegate{await Init();};
-   Shown+=delegate{if(!Program.Opt.Windowed&&Program.Setting("fullscreen")!="0")SetFullscreen(true);};
+   // it starts in a window (centred, at most 90% of the screen); F11 or --fullscreen for full screen
+   try{var wa=Screen.FromPoint(Cursor.Position).WorkingArea;ClientSize=new Size(Math.Min(1280,wa.Width*9/10),Math.Min(720,wa.Height*9/10));}catch(Exception){}
+   Shown+=delegate{if(Program.Opt.Fullscreen&&!Program.Opt.Windowed)SetFullscreen(true);};
    Resize+=delegate{Folded(WindowState==FormWindowState.Minimized);LayoutPage();RateForWindow();};
    DpiChanged+=delegate{LayoutPage();};
    var saved=Regex.Match(Program.Setting("viewport")??"",@"^(\d+)x(\d+)$");
@@ -623,7 +625,6 @@ class MainForm : Form {
      WindowState=savedState==FormWindowState.Minimized?FormWindowState.Normal:savedState;
    }
    fullscreen=on;
-   if(!selfTest&&!Program.Opt.Windowed)Program.Save("fullscreen",on?"1":"0");
    if(Bridge!=null)Bridge.SendPrefs();
    web.Focus();
  }

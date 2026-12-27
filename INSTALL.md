@@ -62,14 +62,14 @@ Codul lung afișat trebuie să fie același cu **SHA-256** din notele versiunii.
 1. Dă dublu clic pe `Dinbox.exe`.
 2. Dacă Windows spune **„Windows protected your PC”** (*Windows v-a protejat PC-ul*): apasă **More
    info** (*Mai multe informații*), apoi **Run anyway** (*Rulează oricum*). Se întâmplă o singură dată.
-3. Dinbox se deschide **pe tot ecranul** cu portalul Dinbox. **Intră cu contul tău Dinbox**, ca pe TV
+3. Dinbox se deschide **într-o fereastră** cu portalul Dinbox. **Intră cu contul tău Dinbox**, ca pe TV
    box. Data viitoare ești deja conectat.
 4. Poate apărea câteva secunde o pagină „Verify you are human” (*Confirmă că ești om*): e protecția
    Cloudflare a site-ului portalului și de obicei trece singură. Dacă îți cere, bifează căsuța. După aceea,
    Dinbox o reface singur, în fundal, la fiecare 30 de minute; nu trebuie să faci nimic.
 
-Pentru fereastră în loc de tot ecranul apasă **F11** (din nou F11 pentru tot ecranul). Dinbox ține minte
-cum l-ai lăsat. Portalul se mărește cât fereastra; dacă fereastra nu are forma unui televizor (16:9), rămân
+Pentru tot ecranul apasă **F11** (din nou F11 pentru fereastră). Dinbox pornește mereu în fereastră; ca să
+pornească direct pe tot ecranul, adaugă `--fullscreen` la scurtătură. Portalul se mărește cât fereastra; dacă fereastra nu are forma unui televizor (16:9), rămân
 benzi negre pe margini.
 
 ## 4. Cum folosești Dinbox

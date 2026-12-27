@@ -68,6 +68,8 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   jumătate din timpul în care se redă și cu 8 când vine aproape la limită (înainte +2), și scad cu una doar
   când bucățile vin de peste 10 ori mai repede (înainte 6), niciodată sub 4 (înainte 2).
 * Panoul de statistici (F12) arată și rezerva.
+* **Pornește în fereastră**, centrată, cel mult 90% din ecran (înainte: pe tot ecranul, cum l-ai lăsat).
+  **F11** trece pe tot ecranul; `Dinbox.exe --fullscreen` pornește direct pe tot ecranul.
 
 **English**
 
@@ -85,6 +87,8 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
   time and 8 when it comes close to the limit (before +2), and drop one only when pieces come more than 10 times
   faster (before 6), never under 4 (before 2).
 * The stats panel (F12) also shows the reserve.
+* **Starts in a window**, centred, at most 90% of the screen (before: full screen, as you left it). **F11**
+  switches to full screen; `Dinbox.exe --fullscreen` starts full screen.
 
 ## 0.3.7-beta (`v0.3.7b`)
 

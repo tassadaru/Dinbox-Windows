@@ -19,8 +19,9 @@ using System.Windows.Forms;
 // Microsoft Edge WebView2. Dinbox.exe plays the role of the Android app: it answers the portal's commands and
 // plays the video, with the browser's own player or with the built-in VLC.
 //
-//   Dinbox.exe                       open Dinbox (full screen, as last time)
-//   Dinbox.exe --windowed            open in a window
+//   Dinbox.exe                       open Dinbox in a window (F11: full screen)
+//   Dinbox.exe --fullscreen          open full screen
+//   Dinbox.exe --windowed            open in a window (the default; kept for older shortcuts)
 //   Dinbox.exe --player auto|web|vlc which player plays the channels (remembered)
 //   Dinbox.exe --debug               developer tools (F12 / Ctrl+Shift+I) and a detailed log
 //   Dinbox.exe --portal <url>        another portal address (for testing)
@@ -129,14 +130,15 @@ static class Program {
 class Options {
  internal string Portal,Player,SelfTestPage,SelfTest,InstallTarget,UpdateCheck;
  internal int InstallPid;
- internal bool Windowed,Debug,Restart,Elevated,Updated;
- internal const string Usage="Dinbox.exe [--windowed] [--player auto|web|vlc] [--debug] [--portal <url>]";
+ internal bool Windowed,Fullscreen,Debug,Restart,Elevated,Updated;
+ internal const string Usage="Dinbox.exe [--fullscreen] [--player auto|web|vlc] [--debug] [--portal <url>]";
  internal static Options Parse(string[] args){
    var o=new Options();
    for(int i=0;i<args.Length;i++){
      string a=args[i];
      Func<string> next=()=>{if(i+1>=args.Length)throw new ArgumentException(a+" needs a value.");return args[++i];};
      if(a=="--windowed")o.Windowed=true;
+     else if(a=="--fullscreen")o.Fullscreen=true;
      else if(a=="--debug")o.Debug=true;
      else if(a=="--portal")o.Portal=next();
      else if(a=="--player"){o.Player=next().ToLowerInvariant();if(o.Player!="auto"&&o.Player!="web"&&o.Player!="vlc")throw new ArgumentException("--player is auto, web or vlc.");}
