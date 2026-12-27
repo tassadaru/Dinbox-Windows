@@ -77,6 +77,14 @@ conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incl
 detaliile: [CHANGELOG.md](CHANGELOG.md).
 
 <a name="v0.3.7"></a>
+### 0.3.8-beta (în test): întreruperile furnizorului ascunse, conexiuni care urcă mai repede
+
+* **Rezervă pentru întreruperile furnizorului** (la fiecare 2 ore, 25–55 s): canalele live strâng încet până la
+  aproximativ 65 s de video (rulează cu 1% mai lent cât crește) și redau din ea până revine transmisia.
+* Limba sunetului rămâne după o reconectare; o imagine blocată 5 s repornește canalul; la schimbarea canalului
+  rămâne ultima imagine în loc de negru.
+* Conexiunile pornesc de la 8, urcă cu 4–8 la o porțiune lentă și scad încet, niciodată sub 4.
+
 ### 0.3.7-beta (`v0.3.7b`, cea mai nouă publicată): mesaje și reconectare când transmisia se oprește, cea mai bună calitate, descărcare adaptivă
 
 * Ca la Dinbox Reborn fix12: ultima imagine rămâne pe ecran, un mesaj în mijloc spune ce s-a întâmplat și

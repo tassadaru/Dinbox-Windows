@@ -10,6 +10,7 @@ Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases
 
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
+| 0.3.8-beta | 27 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **în test / in testing** |
 | 0.3.7-beta (`v0.3.7b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
 | 0.3.6-beta (`v0.3.6b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | o conexiune lentă golea rezerva; fără reconectare / a slow connection emptied the cushion; no reconnecting |
 | 0.3.5-beta (`v0.3.5b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | HD se oprea uneori printr-un VPN lent / HD stopped at times through a slow VPN |
@@ -45,6 +46,42 @@ Ghid de instalare și probleme / Install and troubleshooting guide: [Română](I
 [English](INSTALL.en.md)
 
 ---
+
+## 0.3.8-beta
+
+**Română**
+
+* **Întreruperile furnizorului rămân ascunse.** La fiecare 2 ore furnizorul oprește fiecare canal 25–55 de
+  secunde (lista răspunde HTTP 402). Canalele live pornesc cu aproximativ 20 s în urma emisiei și rulează cu 1%
+  mai lent până când sunt pregătite aproximativ 65 s de video (rezerva e plină după aproximativ 75 de minute pe
+  același canal). În timpul întreruperii, Dinbox cere lista din nou cât ține rezerva și redă din ea; după 15 s
+  ia în fundal un link proaspăt. La revenire, programul sare peste secundele lipsă. Schimbarea canalului ia
+  rezerva de la început. (Ca la Dinbox Reborn fix13.)
+* Limba sunetului aleasă rămâne după o reconectare.
+* O imagine care stă pe loc 5 secunde deși există video pregătit repornește singură canalul (înainte: 6 s,
+  și doar când playerul anunța că așteaptă).
+* La schimbarea canalului rămâne ultima imagine pe ecran în loc de negru, până pornește canalul nou.
+* **Conexiunile urcă mai repede:** pornesc de la 8 (înainte 6), cresc cu 4 când o bucată vine în peste
+  jumătate din timpul în care se redă și cu 8 când vine aproape la limită (înainte +2), și scad cu una doar
+  când bucățile vin de peste 10 ori mai repede (înainte 6), niciodată sub 4 (înainte 2).
+* Panoul de statistici (F12) arată și rezerva.
+
+**English**
+
+* **The provider's cuts stay hidden.** Every 2 hours the provider stops each channel for 25–55 seconds (the
+  playlist answers HTTP 402). Live channels start about 20 s behind the broadcast and play 1% slower until about
+  65 s of video are ready (the reserve is full after about 75 minutes on the same channel). During a cut, Dinbox
+  asks for the playlist again for as long as the reserve lasts and plays from it; after 15 s it fetches a fresh
+  link in the background. When the broadcast comes back, the programme jumps over the missing seconds. Changing
+  channel starts the reserve again. (As in Dinbox Reborn fix13.)
+* The chosen sound language stays after a reconnect.
+* A picture that stands still for 5 seconds although video is ready restarts the channel by itself (before:
+  6 s, and only when the player said it was waiting).
+* When changing channel, the last picture stays on screen instead of black until the new channel starts.
+* **Connections climb faster:** they start at 8 (before 6), add 4 when a piece takes more than half its playing
+  time and 8 when it comes close to the limit (before +2), and drop one only when pieces come more than 10 times
+  faster (before 6), never under 4 (before 2).
+* The stats panel (F12) also shows the reserve.
 
 ## 0.3.7-beta (`v0.3.7b`)
 
