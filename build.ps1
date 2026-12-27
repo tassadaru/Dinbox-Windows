@@ -208,7 +208,7 @@ if (Test-Path -LiteralPath $changelog) {
     foreach ($line in [IO.File]::ReadAllLines($changelog, [Text.Encoding]::UTF8)) {
         if ($line -match '^## ') {
             if ($inside) { break }
-            $inside = ($line.Trim() -eq "## $Version")
+            $inside = ($line.Trim() -match ('^## ' + [regex]::Escape($Version) + '( |$)'))   # "## 0.3.8-beta" or "## 0.3.8-beta (`v0.3.8b`)"
             continue
         }
         if ($inside) { $changes += $line }
@@ -223,7 +223,27 @@ $notes = @(
     "**Dinbox for Windows $Version**",
     '',
     $(if ($releaseTag) { "### ⬇️ [Descarcă / Download Dinbox.exe]($repoUrl/releases/download/$releaseTag/Dinbox.exe)`r`n`r`nUn clic și descărcarea pornește; nimic de instalat. / One click and the download starts; nothing to install.`r`n" } else { '' }),
-    "**Cum instalezi și rezolvi problemele / How to install and fix problems:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
+    "### Cum îl folosești",
+    '',
+    "1. Descarcă **Dinbox.exe** (butonul de mai sus) și pune-l unde vrei, de exemplu pe Desktop. Nu se instalează nimic.",
+    "2. Dă dublu clic pe el. Dacă Windows arată **„Windows protected your PC”**, apasă **More info** (*Mai multe informații*) → **Run anyway** (*Rulează oricum*). Programul nu e semnat cu un certificat plătit; se întâmplă o singură dată.",
+    "3. Se deschide portalul Dinbox într-o fereastră. **Intră cu contul tău Dinbox**, ca pe TV box. Datele de autentificare se păstrează criptate, doar pentru utilizatorul tău de Windows.",
+    "4. Alege un canal. **F11** = tot ecranul / fereastră, **F12** = meniul Dinbox (calitate, statistici pe ecran, actualizări), **Esc** sau **Backspace** = înapoi.",
+    "5. **Actualizările vin singure:** la pornire și apoi la 6 ore, Dinbox caută o versiune nouă, o descarcă în fundal și te întreabă dacă o instalezi acum; dacă spui **Nu**, se instalează când închizi Dinbox.",
+    '',
+    "**Ai deja o versiune mai veche?** Acceptă actualizarea din aplicație sau pornește noul Dinbox.exe în locul celui vechi. Contul și setările rămân.",
+    '',
+    "### How to use it",
+    '',
+    "1. Download **Dinbox.exe** (the button above) and put it anywhere, for example on the Desktop. Nothing gets installed.",
+    "2. Double-click it. If Windows shows **""Windows protected your PC""**, click **More info** → **Run anyway**. The program isn't signed with a paid certificate; it happens only once.",
+    "3. The Dinbox portal opens in a window. **Sign in with your Dinbox account**, as on the TV box. Your login is stored encrypted, for your Windows user only.",
+    "4. Pick a channel. **F11** = full screen / window, **F12** = the Dinbox menu (quality, stats on screen, updates), **Esc** or **Backspace** = back.",
+    "5. **Updates come by themselves:** at startup and then every 6 hours, Dinbox looks for a new version, downloads it in the background and asks whether to install it now; if you say **No**, it installs when you close Dinbox.",
+    '',
+    "**Already have an older version?** Accept the update in the app, or start the new Dinbox.exe instead of the old one. Your account and settings stay.",
+    '',
+    "**Ghid complet și rezolvarea problemelor / Full guide and troubleshooting:** [Română]($repoUrl/blob/main/INSTALL.md) · [English]($repoUrl/blob/main/INSTALL.en.md)",
     '',
     $(if ($prerelease) { "Aceasta este o versiune de test. Dacă ceva nu merge, [deschide un issue]($repoUrl/issues) și atașează ``%LOCALAPPDATA%\DinboxWindows\dinbox.log``. / This is a test release. If something doesn't work, [open an issue]($repoUrl/issues) and attach ``%LOCALAPPDATA%\DinboxWindows\dinbox.log``.`n" } else { '' }),
     $(if ($changesText) { "### Ce e nou / What's new`r`n`r`n$changesText`r`n`r`nToate versiunile / All versions: [CHANGELOG.md]($repoUrl/blob/main/CHANGELOG.md)`r`n" } else { '' }),
