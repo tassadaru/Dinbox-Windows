@@ -8,10 +8,13 @@ Descărcări: pagina **[Releases](https://github.com/tassadaru/Dinbox-Windows/re
 All versions stay here, newest first. Each version contains everything from the ones below it.
 Downloads: the **[Releases](https://github.com/tassadaru/Dinbox-Windows/releases)** page.
 
+Doar `v0.3.8b` se mai descarcă; versiunile mai vechi nu mai sunt publicate. · Only `v0.3.8b` can still be
+downloaded; older versions are no longer published.
+
 | Versiune / Version | Data / Date | Dinbox Reborn | VLC | Stare / Status |
 |---|---|---|---|---|
 | 0.3.8-beta (`v0.3.8b`) | 27 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | **cea mai nouă publicată / latest published** |
-| 0.3.7-beta (`v0.3.7b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | întreruperile furnizorului opreau imaginea / the provider's cuts stopped the picture |
+| 0.3.7-beta (`v0.3.7b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | retrasă; întreruperile furnizorului opreau imaginea / withdrawn; the provider's cuts stopped the picture |
 | 0.3.6-beta (`v0.3.6b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | o conexiune lentă golea rezerva; fără reconectare / a slow connection emptied the cushion; no reconnecting |
 | 0.3.5-beta (`v0.3.5b`) | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | HD se oprea uneori printr-un VPN lent / HD stopped at times through a slow VPN |
 | 0.3.4-beta | 16 Dec 2026 | — (portalul în WebView2 / the portal in WebView2) | 3.0.24 | test intern, inclusă în 0.3.5-beta / internal test, included in 0.3.5-beta |

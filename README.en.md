@@ -74,7 +74,8 @@ permission once.
 
 Newest first; each version says only what it adds to the one below it, and holds everything before it. Versions
 without a tag were internal tests, included in the next published one. All the details:
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md). Only `v0.3.8b` is still on the Releases page; older versions are described here
+but no longer published.
 
 <a name="v0.3.7"></a>
 ### 0.3.8-beta (`v0.3.8b`, latest published): the provider's cuts hidden, connections that climb faster

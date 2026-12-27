@@ -74,7 +74,8 @@ drepturi de administrator, Windows cere o dată permisiunea.
 
 De la cea mai nouă la cea mai veche; fiecare versiune spune doar ce aduce în plus față de cea de sub ea și le
 conține pe toate de dinainte. Versiunile fără tag au fost teste interne, incluse în următoarea publicată. Toate
-detaliile: [CHANGELOG.md](CHANGELOG.md).
+detaliile: [CHANGELOG.md](CHANGELOG.md). Pe pagina Releases se mai descarcă doar `v0.3.8b`; versiunile mai vechi
+rămân descrise aici, dar nu mai sunt publicate.
 
 <a name="v0.3.7"></a>
 ### 0.3.8-beta (`v0.3.8b`, cea mai nouă publicată): întreruperile furnizorului ascunse, conexiuni care urcă mai repede
