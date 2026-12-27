@@ -226,7 +226,7 @@ $notes = @(
     "### Cum îl folosești",
     '',
     "1. Descarcă **Dinbox.exe** (butonul de mai sus) și pune-l unde vrei, de exemplu pe Desktop. Nu se instalează nimic.",
-    "2. Dă dublu clic pe el. Dacă Windows arată **„Windows protected your PC”**, apasă **More info** (*Mai multe informații*) → **Run anyway** (*Rulează oricum*). Programul nu e semnat cu un certificat plătit; se întâmplă o singură dată.",
+    "2. Dă dublu clic pe el. Dacă Windows arată **`„Windows protected your PC`”**, apasă **More info** (*Mai multe informații*) → **Run anyway** (*Rulează oricum*). Programul nu e semnat cu un certificat plătit; se întâmplă o singură dată.",
     "3. Se deschide portalul Dinbox într-o fereastră. **Intră cu contul tău Dinbox**, ca pe TV box. Datele de autentificare se păstrează criptate, doar pentru utilizatorul tău de Windows.",
     "4. Alege un canal. **F11** = tot ecranul / fereastră, **F12** = meniul Dinbox (calitate, statistici pe ecran, actualizări), **Esc** sau **Backspace** = înapoi.",
     "5. **Actualizările vin singure:** la pornire și apoi la 6 ore, Dinbox caută o versiune nouă, o descarcă în fundal și te întreabă dacă o instalezi acum; dacă spui **Nu**, se instalează când închizi Dinbox.",
